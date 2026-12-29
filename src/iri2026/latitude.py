@@ -8,16 +8,24 @@ IRI Working Group, https://irimodel.org.
 """
 
 from __future__ import annotations
+from .base import F1_MODELS
 from .vprofile import geoprofile
 
 from pathlib import Path
 from argparse import ArgumentParser
 
 
-def main(time: str, alt_km: float, glat: list[float], glon: float, outfn: Path | None = None):
+def main(
+    time: str,
+    alt_km: float,
+    glat: list[float],
+    glon: float,
+    outfn: Path | None = None,
+    f1_model: str = "scotto",
+):
     """latitude Profile Example"""
 
-    iono = geoprofile(latrange=glat, glon=glon, altkm=alt_km, time=time)
+    iono = geoprofile(latrange=glat, glon=glon, altkm=alt_km, time=time, f1_model=f1_model)
 
     if outfn:
         outfn = Path(outfn).expanduser()
@@ -39,10 +47,16 @@ def cli():
         default=(-60, 60, 2.0),
     )
     p.add_argument("-alt_km", help="altitude (km)", type=float, default=300.0)
+    p.add_argument(
+        "--f1-model",
+        help="F1 layer model, IRI switches jf(19), jf(20) (default: %(default)s)",
+        choices=F1_MODELS,
+        default="scotto",
+    )
     p.add_argument("-o", "--outfn", help="write data to file")
     P = p.parse_args()
 
-    iono = main(P.time, P.alt_km, P.glat, P.glon, P.outfn)
+    iono = main(P.time, P.alt_km, P.glat, P.glon, P.outfn, f1_model=P.f1_model)
 
     try:
         from matplotlib.pyplot import show

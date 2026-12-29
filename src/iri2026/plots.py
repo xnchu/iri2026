@@ -11,6 +11,11 @@ import xarray
 from matplotlib.pyplot import figure
 
 
+def _f1(iono: xarray.Dataset, name: str) -> xarray.DataArray:
+    """NmF1 or hmF1 where an F1 layer is in the profile (hmF1 > 0), NaN elsewhere"""
+    return iono[name].where(iono["hmF1"] > 0)
+
+
 def timeprofile(iono: xarray.Dataset):
     fig = figure(figsize=(16, 12))
     axs = fig.subplots(3, 1, sharex=True).ravel()
@@ -23,7 +28,7 @@ def timeprofile(iono: xarray.Dataset):
 
     ax = axs[0]
     ax.plot(iono.time, iono["NmF2"], label="N$_m$F$_2$")
-    ax.plot(iono.time, iono["NmF1"], label="N$_m$F$_1$")
+    ax.plot(iono.time, _f1(iono, "NmF1"), label="N$_m$F$_1$")
     ax.plot(iono.time, iono["NmE"], label="N$_m$E")
     ax.set_title("Maximum number densities vs. ionospheric layer")
     ax.set_ylabel("(m$^{-3}$)")
@@ -31,7 +36,7 @@ def timeprofile(iono: xarray.Dataset):
     ax.legend(loc="best")
     ax = axs[1]
     ax.plot(iono.time, iono["hmF2"], label="h$_m$F$_2$")
-    ax.plot(iono.time, iono["hmF1"], label="h$_m$F$_1$")
+    ax.plot(iono.time, _f1(iono, "hmF1"), label="h$_m$F$_1$")
     ax.plot(iono.time, iono["hmE"], label="h$_m$E")
     ax.set_title("Height of maximum density vs. ionospheric layer")
     ax.set_ylabel("(km)")
@@ -115,7 +120,7 @@ def latprofile(iono: xarray.Dataset):
     ax = axs[0]
 
     ax.plot(iono["glat"], iono["NmF2"], label="N$_m$F$_2$")
-    ax.plot(iono["glat"], iono["NmF1"], label="N$_m$F$_1$")
+    ax.plot(iono["glat"], _f1(iono, "NmF1"), label="N$_m$F$_1$")
     ax.plot(iono["glat"], iono["NmE"], label="N$_m$E")
     ax.set_title(str(iono.time[0].values)[:-13] + f'  latitude {iono["glat"][[0, -1]].values}')
     # ax.set_xlim(iono.lat[[0, -1]])
@@ -125,7 +130,7 @@ def latprofile(iono: xarray.Dataset):
 
     ax = axs[1]
     ax.plot(iono["glat"], iono["hmF2"], label="h$_m$F$_2$")
-    ax.plot(iono["glat"], iono["hmF1"], label="h$_m$F$_1$")
+    ax.plot(iono["glat"], _f1(iono, "hmF1"), label="h$_m$F$_1$")
     ax.plot(iono["glat"], iono["hmE"], label="h$_m$E")
     ax.set_xlim(iono["glat"][[0, -1]])
     ax.set_title(str(iono.time[0].values)[:-13] + f'  latitude  {iono["glat"][[0, -1]].values}')

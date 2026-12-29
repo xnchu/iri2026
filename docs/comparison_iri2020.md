@@ -1,9 +1,9 @@
 # Comparison of iri2026 with iri2020
 
-Generated 2026-09-17 11:08 by `scripts/compare_iri2020.py` (run time 19.0 min).
+Generated 2026-12-28 23:50 by `scripts/compare_iri2020.py` (run time 5.0 min).
 
 Reference: `iri2020` version 1.0.0  
-This package: `iri2026` version 2026.0.0
+This package: `iri2026` version 2026.1.0
 
 ## Matrix
 
@@ -64,7 +64,7 @@ are skipped.
 | (-30.0, 20.0) | 4.38 / 27.3 / 231 | 11.5 / 42 / 73.4 | 3.41 / 10.5 / 12.4 |
 | (-76.8, 166.7) | 0 / 15.8 / 190 | 0 / 0.00121 / 0.00358 | 1.28 / 4 / 4.66 |
 
-F1 layer present (NmF1 > 0): iri2020 66 cases, iri2026 59 cases.
+F1 layer present (hmF1 > 0): iri2020 66 cases, iri2026 59 cases.
 
 ## Justification of the relaxed thresholds
 
@@ -79,7 +79,7 @@ The remaining differences are in the *shape* of the Ne profile and follow from c
 Change-log lines quoted from the IRI-2026 `irisub.for` header:
 
 * Bottomside between the E and F2 peaks (largest differences at 150-250 km, F1/valley region;
-  NmF1 > 0 in 66 cases with iri2020 vs 280 with iri2026):
+  the F1 layer occurrence count is reported above the Justification section):
   * `C 2020.24 11/29/24 B1.GE.0.6 changed to B1.GE.1.2 ........ B. Reid`
   * `C 2020.24 11/29/24 Avoid HF1.lt.hst ...................... B. Reid`
   * `C 2020.24 11/29/24 Changed HZ to 2*(HF1+hst)/3`
@@ -100,7 +100,7 @@ Change-log lines quoted from the IRI-2026 `irisub.for` header:
   new `if(height.gt.hmF2.and.elede.gt.nmf2s) elede=nmf2s`).
 * TEC integrates the profile from 0 km to the top of the altitude range, so it inherits both
   effects; its median difference (1.7 %) meets the 3 % threshold, the 95th percentile (11.7 %)
-  is driven by the equatorial site (p95 26.8 %) where the F1 layer is now present.
+  is driven by the equatorial site (p95 26.8 %).
 
 Therefore the 95th-percentile thresholds for `ne` (<= 600 km) and `TEC` were relaxed from 10 % to
 30 % and 15 % respectively. The medians keep the original thresholds and pass. Everything above

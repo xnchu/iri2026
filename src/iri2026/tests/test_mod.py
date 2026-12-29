@@ -57,3 +57,72 @@ def test_date_beyond_indices():
     """a date beyond the ig_rz.dat range must fail loudly (error stop in irifun.for)"""
     with pytest.raises((subprocess.CalledProcessError, RuntimeError)):
         iri2026.IRI("2035-01-01T00", (100, 1000, 50.0), 0.0, -60.0)
+
+
+# F1 layer tests: Jicamarca 2014-11-21. NmF1 and hmF1 of the default model agree with a
+# separate run of the unmodified upstream IRI-2026 Fortran code.
+F1_ALT = (100, 1000, 20.0)
+F1_LATLON = (-11.95, -76.77)
+
+
+def test_f1_layer_absent():
+    """daytime without F1 layer: NmF1 is the foF1-model value, hmF1 is not positive"""
+    iri = iri2026.IRI("2014-11-21T12", F1_ALT, *F1_LATLON)
+
+    assert iri.NmF1.item() == approx(2.42920243e11, rel=0.001)
+    assert iri.hmF1.item() <= 0
+    assert iri.F1Prob.item() == approx(0.0272783786, rel=0.001)
+
+
+def test_f1_layer_present():
+    iri = iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON)
+
+    assert iri.NmF1.item() == approx(3.08633534e11, rel=0.001)
+    assert iri.hmF1.item() == approx(201.223557, rel=0.001)
+    assert iri.F1Prob.item() == approx(0.855960608, rel=0.001)
+
+
+def test_f1_model_default():
+    """the default is the Scotto et al. 1997 probability, jf(19)=jf(20)=.true."""
+    default = iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON)
+    scotto = iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON, f1_model="scotto")
+
+    assert default.identical(scotto)
+    assert default.attrs["f1_model"] == "scotto"
+
+
+def test_f1_model_none():
+    """no F1 layer: F2 peak unchanged, Ne between the E and F2 peaks differs"""
+    default = iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON)
+    no_f1 = iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON, f1_model="none")
+
+    assert no_f1.attrs["f1_model"] == "none"
+    assert no_f1.hmF1.item() <= 0
+    assert no_f1.NmF1.item() == -1
+    # the Fortran code does not compute a probability in this mode
+    assert math.isnan(no_f1.F1Prob.item())
+    assert no_f1.NmF2.item() == approx(default.NmF2.item(), rel=1e-6)
+    assert no_f1.hmF2.item() == approx(default.hmF2.item(), rel=1e-6)
+
+    # 200 km is next to hmF1 = 201 km of the default run
+    assert default["ne"].sel(alt_km=200).item() == approx(3.07462636e+11, rel=0.001)
+    assert no_f1["ne"].sel(alt_km=200).item() == approx(3.48621341e+11, rel=0.001)
+    # above the F2 peak (401 km) the profile does not depend on the F1 layer
+    top = slice(420, None)
+    assert no_f1["ne"].sel(alt_km=top).values == approx(
+        default["ne"].sel(alt_km=top).values, rel=1e-6
+    )
+
+
+@pytest.mark.parametrize("f1_model, prob", [("ducharme", 1.0), ("scotto_l", 0.959660888)])
+def test_f1_model_alternatives(f1_model, prob):
+    iri = iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON, f1_model=f1_model)
+
+    assert math.isfinite(iri.NmF2.item())
+    assert iri.attrs["f1_model"] == f1_model
+    assert iri.F1Prob.item() == approx(prob, rel=0.001)
+
+
+def test_f1_model_invalid():
+    with pytest.raises(ValueError, match="scotto, ducharme, scotto_l, none"):
+        iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON, f1_model="Scotto")

@@ -13,6 +13,9 @@ See [Authors and acknowledgements](#authors-and-acknowledgements).
 The project home is <https://github.com/xnchu/iri2026> (this URL may change; it is
 also set in `pyproject.toml` and `src/iri2026/CMakeLists.txt`).
 
+Changes between versions are listed in [CHANGELOG.md](./CHANGELOG.md). Version 2026.1.0 changes the
+values of `NmF1` and `hmF1` when no F1 layer is in the profile.
+
 ## Install
 
 Prerequisites
@@ -83,11 +86,58 @@ print(iono["ne"])  # electron density profile, m^-3
 
 `iono` is an `xarray.Dataset` with the altitude profiles
 `ne, Tn, Ti, Te, nO+, nH+, nHe+, nO2+, nNO+, nCI, nN+` (m^-3, K), the scalar parameters
-`NmF2, hmF2, NmF1, hmF1, NmE, hmE, TEC, EqVertIonDrift, foF2` and, new in IRI-2026,
+`NmF2, hmF2, NmF1, hmF1, NmE, hmE, TEC, EqVertIonDrift, foF2`, the F1 layer occurrence
+probability `F1Prob` (0-1, see [F1 layer](#f1-layer)) and, new in IRI-2026,
 `EsProb` (sporadic-E occurrence probability, 0-1) and `BubbleProb` (IBP-2023 plasma
-bubble occurrence probability, 0-1). Both probabilities are `NaN` when the model does not
+bubble occurrence probability, 0-1). `EsProb` and `BubbleProb` are `NaN` when the model does not
 apply (bubbles: daytime local time or |latitude| > 45 deg). The attributes `f107` and
-`ap` hold the daily F10.7 and daily ap actually used.
+`ap` hold the daily F10.7 and daily ap actually used; `f1_model` holds the F1 layer model.
+
+### F1 layer
+
+IRI uses two separate models for the F1 layer: one for the critical frequency foF1, which gives
+`NmF1`, and one that decides whether an F1 layer is included in the electron density profile.
+The keyword `f1_model` selects the second one:
+
+| `f1_model` | jf(19) | jf(20) | F1 layer model |
+|---|---|---|---|
+| `"scotto"` (default) | true | true | Scotto et al. 1997 occurrence probability |
+| `"ducharme"` | false | true | Ducharme et al. 1973 |
+| `"scotto_l"` | true | false | Scotto et al. 1997 with L condition |
+| `"none"` | false | false | no F1 layer |
+
+```python
+iono = iri2026.IRI("2014-11-21T16", (100, 1000, 10), -11.95, -76.77, f1_model="none")
+```
+
+The command-line scripts have the same option:
+
+```sh
+python -m iri2026.altitude 2014-11-21T16 -11.95 -76.77 --f1-model none
+```
+
+**Use `hmF1 > 0` to test whether an F1 layer is in the profile.** `NmF1` and `hmF1` are returned
+as the IRI Fortran code writes them:
+
+| Case | `NmF1` | `hmF1` |
+|---|---|---|
+| F1 layer in the profile | peak density (m^-3) | peak height (km) |
+| no F1 layer in the profile, solar zenith angle below 90 deg | foF1-model value, positive | 0 |
+| no F1 layer in the profile, solar zenith angle above 90 deg | 0 | 0 |
+| `f1_model="none"` | -1 | 0 |
+
+`NmF1 > 0` is therefore not a test for the layer. `iono.NmF1.where(iono.hmF1 > 0)` keeps only the
+values that belong to a layer in the profile; the plotting functions do the same.
+
+`F1Prob` is the probability from the selected model (`OARR(40)`). A layer needs `F1Prob >= 0.5`,
+but this alone is not sufficient: IRI also omits the layer if `NmF1 < 1.2 NmE`,
+`NmF1 > 0.8 NmF2`, `NmF1` is below the density at the top of the E valley, or no height is found
+for the peak. With `"ducharme"` the value is either 0 or 1. With `"none"` the Fortran code does not
+compute a probability and `F1Prob` is `NaN`.
+
+With the first three models the F1 layer can appear or disappear between neighbouring times or
+locations, which changes the profile between the E and F2 peaks abruptly. `f1_model="none"` avoids
+this and is the option for uses such as ray tracing that need a smooth variation.
 
 ### Setting JF flags
 
@@ -96,7 +146,8 @@ array `JF`. The driver [iri_driver.f90](./src/iri2026/src/iri_driver.f90) uses t
 recommended set from the comment block of `IRI_SUB` in `irisub.for`
 (`jf(4,5,6,23,30,33,35,39,40,47) = .false.`, all others `.true.`) with two wrapper choices
 inherited from iri2020: `jf(22) = .false.` (ion densities in m^-3 rather than percent) and
-`jf(34) = .false.` (no console messages). To change a switch, edit the driver and delete
+`jf(34) = .false.` (no console messages). The F1 layer switches `jf(19)` and `jf(20)` are set with
+the keyword `f1_model` (see [F1 layer](#f1-layer)). To change another switch, edit the driver and delete
 `src/iri2026/iri2026_driver` so that it is rebuilt on the next run. The IRI Working Group asks
 that non-default switch settings be stated in publications.
 
@@ -129,10 +180,10 @@ of the Fortran sources:
   B1 limit 1.2, `HZ = 2(HF1+hst)/3`, F1 layer omitted if `NmF1 < 1.2 NmE` or
   `NmF1 > 0.8 NmF2` or `NmF1 < XE2(HEF)`, Ne(h) capped at NmF2 above hmF2. These change the
   electron density between the E and F2 peaks in some conditions.
-* Fill value -1 for unused `OARR` slots. Upstream IRI-2026 writes `OARR(3)` (NmF1) at every
-  daytime hour, even when the F1 layer has been omitted from the profile (F1 occurrence
-  probability below 0.5 or the NmE/NmF2 consistency checks); this package restores the
-  iri2020 behaviour in `patch/irisub.patch`, so NmF1 and hmF1 are -1 when there is no F1 layer.
+* NmF1 and hmF1 (`OARR(3:4)`) are written even when no F1 layer is in the profile. NmF1 is then
+  the foF1-model value (0 at night) and hmF1 is 0, whereas IRI-2020 returned -1 for both. The
+  IRI developers confirmed that this is intended (IRI Working Group, personal communication,
+  October 2026). See [F1 layer](#f1-layer). The fill value of most other unused `OARR` slots is -1.
 
 The comparison of this package with iri2020 over 2000-2019 is documented in
 [docs/comparison_iri2020.md](./docs/comparison_iri2020.md) and
@@ -160,11 +211,10 @@ range of `ig_rz.dat` raises `subprocess.CalledProcessError` from the driver's
 
 ## Local modifications of the Fortran sources
 
-`patch/irisub.patch` stores foF2 in `OARR(100)` (as iri2020 did), initialises the bubble
-probability when the IBP model is skipped, and writes NmF1 and hmF1 to `OARR(3:4)` only when
-an F1 layer is present (`if(f1reg)`, as in IRI-2020; upstream IRI-2026 reports the foF1-model
-value even when the layer is omitted, so NmF1 and hmF1 were inconsistent). `patch/stop.patch` replaces silent messages on
-missing data files or an out-of-range date with `error stop`, and sends messages to stderr.
+`patch/irisub.patch` makes two changes: it stores foF2 in `OARR(100)` (as iri2020 did) and
+initialises the bubble probability when the IBP model is skipped. `patch/stop.patch` replaces
+silent messages on missing data files or an out-of-range date with `error stop`, and sends
+messages to stderr.
 Everything else is the pristine IRI-2026 release; `irirtam.for` (real-time IRI) is not
 included because nothing in the model calls it.
 

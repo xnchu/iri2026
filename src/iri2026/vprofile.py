@@ -33,7 +33,9 @@ def datetimerange(start: datetime, end: datetime, step: timedelta) -> list[datet
     return [start + i * step for i in range((end - start) // step)]
 
 
-def timeprofile(tlim: tuple, dt: timedelta, altkmrange: list[float], glat, glon) -> xarray.Dataset:
+def timeprofile(
+    tlim: tuple, dt: timedelta, altkmrange: list[float], glat, glon, f1_model: str = "scotto"
+) -> xarray.Dataset:
     """compute IRI altitude profile over time range for fixed lat/lon"""
 
     times = datetimerange(tlim[0], tlim[1], dt)
@@ -43,7 +45,7 @@ def timeprofile(tlim: tuple, dt: timedelta, altkmrange: list[float], glat, glon)
     f107 = []
     ap = []
     for time in times:
-        iri = IRI(time, altkmrange, glat, glon)
+        iri = IRI(time, altkmrange, glat, glon, f1_model=f1_model)
         if not iono:
             iono = iri
         else:
@@ -59,7 +61,9 @@ def timeprofile(tlim: tuple, dt: timedelta, altkmrange: list[float], glat, glon)
     return iono
 
 
-def geoprofile(latrange, glon, altkm, time: str | datetime) -> xarray.Dataset:
+def geoprofile(
+    latrange, glon, altkm, time: str | datetime, f1_model: str = "scotto"
+) -> xarray.Dataset:
     """compute IRI altitude profiles at time, over lat or lon range"""
 
     glat = np.arange(*latrange)
@@ -69,7 +73,7 @@ def geoprofile(latrange, glon, altkm, time: str | datetime) -> xarray.Dataset:
     f107 = []
     ap = []
     for lt in glat:
-        iri = IRI(time, altkmrange=[altkm] * 3, glat=lt, glon=glon)
+        iri = IRI(time, altkmrange=[altkm] * 3, glat=lt, glon=glon, f1_model=f1_model)
         if not iono:
             iono = iri
         else:

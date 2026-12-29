@@ -8,15 +8,15 @@ IRI Working Group, https://irimodel.org.
 """
 
 from __future__ import annotations
-from .base import IRI
+from .base import IRI, F1_MODELS
 
 from argparse import ArgumentParser
 
 
-def main(time: str, alt_km: list[float], glat: float, glon: float):
+def main(time: str, alt_km: list[float], glat: float, glon: float, f1_model: str = "scotto"):
     """Height Profile Example"""
 
-    return IRI(time, alt_km, glat, glon)
+    return IRI(time, alt_km, glat, glon, f1_model=f1_model)
 
 
 def cli():
@@ -30,9 +30,15 @@ def cli():
         nargs=3,
         default=(80, 1000, 10),
     )
+    p.add_argument(
+        "--f1-model",
+        help="F1 layer model, IRI switches jf(19), jf(20) (default: %(default)s)",
+        choices=F1_MODELS,
+        default="scotto",
+    )
     P = p.parse_args()
 
-    iono = main(P.time, P.alt_km, *P.latlon)
+    iono = main(P.time, P.alt_km, *P.latlon, f1_model=P.f1_model)
 
     try:
         from matplotlib.pyplot import show

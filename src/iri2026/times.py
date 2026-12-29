@@ -13,12 +13,20 @@ from datetime import timedelta
 import logging
 
 
+from .base import F1_MODELS
 from .vprofile import timeprofile
 
 
-def main(time: list[str], alt_km: list[float], glat: float, glon: float):
+def main(time: list[str], alt_km: list[float], glat: float, glon: float, f1_model: str = "scotto"):
     """IRI time profile"""
-    return timeprofile((time[0], time[1]), timedelta(hours=float(time[2])), alt_km, glat, glon)
+    return timeprofile(
+        (time[0], time[1]),
+        timedelta(hours=float(time[2])),
+        alt_km,
+        glat,
+        glon,
+        f1_model=f1_model,
+    )
 
 
 def cli():
@@ -32,13 +40,19 @@ def cli():
         nargs=3,
         default=(100, 200, 20),
     )
+    p.add_argument(
+        "--f1-model",
+        help="F1 layer model, IRI switches jf(19), jf(20) (default: %(default)s)",
+        choices=F1_MODELS,
+        default="scotto",
+    )
     p.add_argument("-v", "--verbose", action="store_true")
     P = p.parse_args()
 
     if P.verbose:
         logging.basicConfig(level=logging.DEBUG)
 
-    iono = main(P.time, P.alt_km, *P.latlon)
+    iono = main(P.time, P.alt_km, *P.latlon, f1_model=P.f1_model)
 
     try:
         from matplotlib.pyplot import show

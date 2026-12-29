@@ -22,10 +22,36 @@ from .build import build
 
 SIMOUT = ["ne", "Tn", "Ti", "Te", "nO+", "nH+", "nHe+", "nO2+", "nNO+", "nCI", "nN+"]
 
-__all__ = ["IRI"]
+# F1 layer models, mapped to jf(19), jf(20) in src/iri_driver.f90
+F1_MODELS = ("scotto", "ducharme", "scotto_l", "none")
+
+__all__ = ["IRI", "F1_MODELS"]
 
 
-def IRI(time: str | datetime, altkmrange: list[float], glat: float, glon: float) -> xarray.Dataset:
+def IRI(
+    time: str | datetime,
+    altkmrange: list[float],
+    glat: float,
+    glon: float,
+    f1_model: str = "scotto",
+) -> xarray.Dataset:
+    """
+    Run IRI-2026 for one time and location.
+
+    f1_model selects the F1 layer model (IRI switches jf(19), jf(20)):
+
+    * "scotto": Scotto et al. 1997 occurrence probability (IRI default)
+    * "ducharme": Ducharme et al. 1973
+    * "scotto_l": Scotto et al. 1997 with L condition
+    * "none": no F1 layer
+
+    NmF1 is the value of the foF1 model, whether or not an F1 layer is included in the
+    electron density profile. The layer is in the profile where hmF1 > 0.
+    With "none", NmF1 is -1, hmF1 is 0 and F1Prob is NaN.
+    """
+    if f1_model not in F1_MODELS:
+        raise ValueError(f"f1_model must be one of {', '.join(F1_MODELS)}; got {f1_model!r}")
+
     if isinstance(time, str):
         time = parse(time)
 
@@ -60,6 +86,7 @@ def IRI(time: str | datetime, altkmrange: list[float], glat: float, glon: float)
             str(altkmrange[0]),
             str(altkmrange[1]),
             str(altkmrange[2]),
+            f1_model,
         ]
 
         logging.info(" ".join(cmd))
@@ -87,16 +114,23 @@ def IRI(time: str | datetime, altkmrange: list[float], glat: float, glon: float)
     iono = xarray.Dataset(
         dsf,
         coords={"time": [time], "alt_km": altkm, "glat": glat, "glon": glon},
-        attrs={"f107": arr[40], "ap": arr[51]},  # OARR(41) F10.7 daily, OARR(52) daily ap
+        # OARR(41) F10.7 daily, OARR(52) daily ap
+        attrs={"f107": arr[40], "ap": arr[51], "f1_model": f1_model},
     )
 
-    # OARR(1:6)
+    # OARR(1:6), as returned by the Fortran code. NmF1 is the foF1-model value even when no F1
+    # layer is in the profile (-1 with f1_model "none"); hmF1 > 0 tells whether the layer is in
+    # the profile.
     for i, p in enumerate(["NmF2", "hmF2", "NmF1", "hmF1", "NmE", "hmE"]):
         iono[p] = (("time"), [arr[i]])
 
     iono["TEC"] = (("time"), [arr[36]])  # OARR(37), filled by IRITEC in the driver
     iono["EqVertIonDrift"] = (("time"), [arr[43]])  # OARR(44) m/s
     iono["foF2"] = (("time"), [arr[99]])  # OARR(100), local patch in irisub.for
+    # OARR(40) F1 layer probability. With jf(19)=jf(20)=.false. ("none") irisub.for never
+    # assigns f1pb, so OARR(40) holds an unset variable: reported as NaN, not computed.
+    f1prob = float("nan") if f1_model == "none" else _prob(arr[39])
+    iono["F1Prob"] = (("time"), [f1prob])
     # new in IRI-2026: occurrence probabilities in [0, 1]; the Fortran code returns
     # -1 when the model is not applicable (e.g. bubbles: daytime or |glat| > 45),
     # which is reported as NaN here.

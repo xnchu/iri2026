@@ -24,7 +24,7 @@ real :: oarr(100), outf(20,1000)
 real :: tecbo, tecto
 real, allocatable :: altkm(:)
 character(1024) :: argv
-integer :: i
+integer :: i, nargs
 
 !> jf switch description: comment block at the top of IRI_SUB in irisub.for
 !> and https://irimodel.org/IRI-Switches-options.pdf
@@ -54,6 +54,12 @@ jf(35) = .false.
 jf(39:40) = .false.
 !> jf(47) = .false. CGM coordinate computation off                      (IRI-2026 default)
 jf(47) = .false.
+!> jf(19), jf(20): F1 layer model, set below from the optional 12th argument
+!>   name       jf(19) jf(20)
+!>   scotto       T      T     Scotto et al. 1997 occurrence probability  (default, IRI-2026 default)
+!>   ducharme     F      T     Ducharme et al. 1973
+!>   scotto_l     T      F     Scotto et al. 1997 with L condition
+!>   none         F      F     no F1 layer
 !> New in IRI-2026, left at their .true. defaults:
 !> jf(38) IBP-2023 plasma bubble probability -> OARR(92)
 !> jf(42) Te-TBPS with PF10.7 dependence
@@ -62,9 +68,30 @@ jf(47) = .false.
 !> jf(12) left .true. as in iri2020 (messages to KONSOL; irrelevant with jf(34)=.false.)
 
 ! --- command line input
-if (command_argument_count() /= 11) then
-  write(stderr,*) 'need input parameters: year month day hour minute second glat glon min_alt_km max_alt_km step_alt_km'
+nargs = command_argument_count()
+if (nargs /= 11 .and. nargs /= 12) then
+  write(stderr,*) 'need input parameters: year month day hour minute second glat glon min_alt_km max_alt_km step_alt_km', &
+    ' [f1_model: scotto (default), ducharme, scotto_l, none]'
   stop 1
+endif
+
+if (nargs == 12) then
+  call get_command_argument(12, argv)
+  select case (argv)
+  case ('scotto')
+    jf(19:20) = .true.
+  case ('ducharme')
+    jf(19) = .false.
+    jf(20) = .true.
+  case ('scotto_l')
+    jf(19) = .true.
+    jf(20) = .false.
+  case ('none')
+    jf(19:20) = .false.
+  case default
+    write(stderr,*) 'unknown F1 model "', trim(argv), '"; use scotto, ducharme, scotto_l or none'
+    error stop 'unknown F1 model name'
+  end select
 endif
 
 do i=1,6
