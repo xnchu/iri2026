@@ -7,6 +7,7 @@ __pycache__/
 *.mod
 iri2026_driver
 iri2026_driver.exe
+iri2026_driver*.lock
 messages.txt
 .pytest_cache/
 .mypy_cache/

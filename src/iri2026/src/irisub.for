@@ -1819,6 +1819,7 @@ c
           NMF1=-1.0
           hmF1=0.0
           c1=0.0
+          f1pb=-1.0    !< iri2026: was uninitialised without F1 layer
           if(mess) WRITE(KONSOL,1123)
 1123      FORMAT(1X,'*NE* User selected No_F1_region option')
           goto 2918

@@ -6,7 +6,9 @@ comparison with iri2020 (docs/comparison_iri2020.md) showed agreement of the pea
 """
 
 import math
+import os
 import subprocess
+from pathlib import Path
 
 import pytest
 from pytest import approx
@@ -99,7 +101,7 @@ def test_f1_model_none():
     assert no_f1.attrs["f1_model"] == "none"
     assert no_f1.hmF1.item() <= 0
     assert no_f1.NmF1.item() == -1
-    # the Fortran code does not compute a probability in this mode
+    # OARR(40) is -1 in this mode, see test_raw_driver
     assert math.isnan(no_f1.F1Prob.item())
     assert no_f1.NmF2.item() == approx(default.NmF2.item(), rel=1e-6)
     assert no_f1.hmF2.item() == approx(default.hmF2.item(), rel=1e-6)
@@ -121,6 +123,34 @@ def test_f1_model_alternatives(f1_model, prob):
     assert math.isfinite(iri.NmF2.item())
     assert iri.attrs["f1_model"] == f1_model
     assert iri.F1Prob.item() == approx(prob, rel=0.001)
+
+
+def test_raw_driver():
+    """OARR as printed by the driver, without the NaN conversion of iri2026.IRI()"""
+    iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON)  # builds the driver if needed
+
+    pkg = Path(iri2026.__file__).parent
+    exe = pkg / ("iri2026_driver.exe" if os.name == "nt" else "iri2026_driver")
+    args = "2014 11 21 16 0 0 -11.95 -76.77 100 1000 20".split()
+
+    def oarr(*f1_model):
+        cmd = [str(exe), *args, *f1_model]
+        out = subprocess.check_output(cmd, text=True, cwd=pkg / "data")
+        return [float(x) for x in out.split()[-100:]]
+
+    # NmF1, hmF1 and F1 probability are OARR(3), OARR(4) and OARR(40)
+    none = oarr("none")
+    assert (none[2], none[3], none[39]) == (-1, 0, -1)
+
+    # the F1 model argument is optional
+    default = oarr()
+    assert default == oarr("scotto")
+    assert default[39] == approx(0.855960608, rel=0.001)
+
+    # a single argument other than --version is an input error
+    ret = subprocess.run([str(exe), "2014"], capture_output=True, text=True)
+    assert ret.returncode != 0
+    assert "need input parameters" in ret.stderr
 
 
 def test_f1_model_invalid():

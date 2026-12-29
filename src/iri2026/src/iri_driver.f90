@@ -26,6 +26,10 @@ real, allocatable :: altkm(:)
 character(1024) :: argv
 integer :: i, nargs
 
+!> Printed by --version and checked by build.py. Increase the number here and in build.py
+!> when existing installations must rebuild the driver.
+character(*), parameter :: driver_version = 'iri2026_driver 1'
+
 !> jf switch description: comment block at the top of IRI_SUB in irisub.for
 !> and https://irimodel.org/IRI-Switches-options.pdf
 !> The "standard version" column of that table is the IRI-2026 recommended
@@ -69,6 +73,14 @@ jf(47) = .false.
 
 ! --- command line input
 nargs = command_argument_count()
+if (nargs == 1) then
+  call get_command_argument(1, argv)
+  if (argv == '--version') then
+    print '(a)', driver_version
+    stop
+  endif
+endif
+
 if (nargs /= 11 .and. nargs /= 12) then
   write(stderr,*) 'need input parameters: year month day hour minute second glat glon min_alt_km max_alt_km step_alt_km', &
     ' [f1_model: scotto (default), ducharme, scotto_l, none]'

@@ -18,7 +18,7 @@ import os
 import numpy as np
 import importlib.resources as impr
 
-from .build import build
+from .build import ensure_driver
 
 SIMOUT = ["ne", "Tn", "Ti", "Te", "nO+", "nH+", "nHe+", "nO2+", "nNO+", "nCI", "nN+"]
 
@@ -59,7 +59,7 @@ def IRI(
     assert isinstance(glat, (int, float)) and isinstance(
         glon, (int, float)
     ), "glat, glon is scalar"
-    # %% build IRI executable if needed
+    # %% build IRI executable if it is missing or from an incompatible version
     iri_name = "iri2026_driver"
     if os.name == "nt":
         iri_name += ".exe"
@@ -70,8 +70,7 @@ def IRI(
         impr.as_file(impr.files(__package__).joinpath("data")) as data_path,
     ):
 
-        if not exe.is_file():
-            build()
+        ensure_driver(exe)
 
         cmd = [
             str(exe),
@@ -127,10 +126,8 @@ def IRI(
     iono["TEC"] = (("time"), [arr[36]])  # OARR(37), filled by IRITEC in the driver
     iono["EqVertIonDrift"] = (("time"), [arr[43]])  # OARR(44) m/s
     iono["foF2"] = (("time"), [arr[99]])  # OARR(100), local patch in irisub.for
-    # OARR(40) F1 layer probability. With jf(19)=jf(20)=.false. ("none") irisub.for never
-    # assigns f1pb, so OARR(40) holds an unset variable: reported as NaN, not computed.
-    f1prob = float("nan") if f1_model == "none" else _prob(arr[39])
-    iono["F1Prob"] = (("time"), [f1prob])
+    # OARR(40) F1 layer probability, -1 with f1_model "none" (local patch in irisub.for)
+    iono["F1Prob"] = (("time"), [_prob(arr[39])])
     # new in IRI-2026: occurrence probabilities in [0, 1]; the Fortran code returns
     # -1 when the model is not applicable (e.g. bubbles: daytime or |glat| > 45),
     # which is reported as NaN here.

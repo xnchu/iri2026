@@ -42,11 +42,18 @@ uv pip install -e "iri2026/[tests,lint]"
 
 This Python wrapper of IRI-2026 uses the build-on-run technique of iri2020.
 On the first `iri2026.IRI()` call the Fortran code is built into the executable
-`iri2026_driver` next to the package.
+`iri2026_driver` next to the package. Later calls reuse it. After an upgrade, a driver from an
+incompatible version is rebuilt automatically on the next call. Processes that start at the same
+time build the driver once.
 
 If you have errors about building on the first run, ensure that your Fortran compiler is
 specified in environment variable `FC`--this is what most build systems use to indicate the
 desired Fortran compiler (name or full path).
+
+If the driver exists but cannot be started (for example after the compiler's runtime libraries
+have moved), `iri2026.IRI()` raises `iri2026.build.DriverError` with the message of the driver.
+Delete `src/iri2026/iri2026_driver` (or the file named in the message) and it is built again on
+the next call.
 
 ## Usage
 
@@ -132,8 +139,8 @@ values that belong to a layer in the profile; the plotting functions do the same
 `F1Prob` is the probability from the selected model (`OARR(40)`). A layer needs `F1Prob >= 0.5`,
 but this alone is not sufficient: IRI also omits the layer if `NmF1 < 1.2 NmE`,
 `NmF1 > 0.8 NmF2`, `NmF1` is below the density at the top of the E valley, or no height is found
-for the peak. With `"ducharme"` the value is either 0 or 1. With `"none"` the Fortran code does not
-compute a probability and `F1Prob` is `NaN`.
+for the peak. With `"ducharme"` the value is either 0 or 1. With `"none"` no
+probability is computed. The driver then prints -1 for `OARR(40)` and `F1Prob` is `NaN`.
 
 With the first three models the F1 layer can appear or disappear between neighbouring times or
 locations, which changes the profile between the E and F2 peaks abruptly. `f1_model="none"` avoids
@@ -211,8 +218,9 @@ range of `ig_rz.dat` raises `subprocess.CalledProcessError` from the driver's
 
 ## Local modifications of the Fortran sources
 
-`patch/irisub.patch` makes two changes: it stores foF2 in `OARR(100)` (as iri2020 did) and
-initialises the bubble probability when the IBP model is skipped. `patch/stop.patch` replaces
+`patch/irisub.patch` stores foF2 in `OARR(100)` (as iri2020 did) and sets two probabilities to -1
+when they are not computed. These are the bubble probability when the IBP model is skipped and the
+F1 layer probability when `jf(19)` and `jf(20)` are both false. `patch/stop.patch` replaces
 silent messages on missing data files or an out-of-range date with `error stop`, and sends
 messages to stderr.
 Everything else is the pristine IRI-2026 release; `irirtam.for` (real-time IRI) is not
