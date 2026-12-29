@@ -14,7 +14,8 @@ The project home is <https://github.com/xnchu/iri2026> (this URL may change; it 
 also set in `pyproject.toml` and `src/iri2026/CMakeLists.txt`).
 
 Changes between versions are listed in [CHANGELOG.md](./CHANGELOG.md). Version 2026.1.0 changes the
-values of `NmF1` and `hmF1` when no F1 layer is in the profile.
+values of `NmF1` and `hmF1` when no F1 layer is in the profile. Version 2026.1.1 leaves out the
+foF2 storm correction before 1958-01-02 12 UT, where the ap history is too short.
 
 ## Install
 

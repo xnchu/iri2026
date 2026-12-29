@@ -5,8 +5,8 @@ message: >-
   settings be stated in publications.
 type: software
 title: "iri2026: IRI-2026 International Reference Ionosphere from Python"
-version: 2026.1.0
-date-released: 2026-12-28
+version: 2026.1.1
+date-released: 2026-12-29
 license: MIT
 repository-code: https://github.com/xnchu/iri2026
 authors:

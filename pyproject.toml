@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "iri2026"
-version = "2026.1.0"
+version = "2026.1.1"
 description = "IRI-2026 International Reference Ionosphere from Python"
 authors = [{name = "Xiangning Chu", email = "xiangning.chu@lasp.colorado.edu"}]
 maintainers = [{name = "Xiangning Chu", email = "xiangning.chu@lasp.colorado.edu"}]

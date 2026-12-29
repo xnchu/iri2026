@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.1.1 - 2026-12-29
 
 * The foF2 storm correction no longer reads outside the table of ap indices from 1958-01-01 12 UT
   to just before 1958-01-02 12 UT. It needs 13 three-hourly ap values and `apf107.dat` starts on
