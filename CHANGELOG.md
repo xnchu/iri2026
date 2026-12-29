@@ -53,6 +53,8 @@ The same applies to `hmF1`.
 * The time and latitude plots show `NmF1` and `hmF1` only where `hmF1 > 0`.
 * `scripts/compare_iri2020.py` counts F1 layers with `hmF1 > 0` for both packages.
 
+* Python 3.10 or later is required (was 3.9). The CI tests run on Python 3.10 and 3.12.
+
 An existing installation must rebuild the driver after updating: delete the executable
 `iri2026_driver` (`iri2026_driver.exe` on Windows) from the package directory, which is
 `src/iri2026/` in a clone. It is built again on the next run. A driver built from 2026.0.0 does

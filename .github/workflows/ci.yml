@@ -28,7 +28,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ['3.9', '3.12']
+        python: ['3.10', '3.12']
 
     env:
       FC: gfortran-14

@@ -19,7 +19,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Atmospheric Science"
 ]
 dynamic = ["readme"]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = ["numpy", "xarray", "python-dateutil"]
 
 [project.urls]
