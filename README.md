@@ -222,7 +222,9 @@ range of `ig_rz.dat` raises `subprocess.CalledProcessError` from the driver's
 when they are not computed. These are the bubble probability when the IBP model is skipped and the
 F1 layer probability when `jf(19)` and `jf(20)` are both false. `patch/stop.patch` replaces
 silent messages on missing data files or an out-of-range date with `error stop`, and sends
-messages to stderr.
+messages to stderr. `patch/apf.patch` corrects the check for sufficient ap history in `APF`, which
+read outside the index table on 1958-01-01 and 1958-01-02, and makes `APF` return the ap values
+that are in the table when the history is too short.
 Everything else is the pristine IRI-2026 release; `irirtam.for` (real-time IRI) is not
 included because nothing in the model calls it.
 

@@ -153,6 +153,31 @@ def test_raw_driver():
     assert "need input parameters" in ret.stderr
 
 
+def test_storm_correction_at_start_of_ap_indices():
+    """The storm model needs 13 three-hourly ap values and apf107.dat starts on 1958-01-01, so
+    the correction OARR(45) is available from 1958-01-02 12 UT on and is -1 before. The ap of
+    the current 3 hours OARR(51) is in the table at all of these times"""
+    iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON)  # builds the driver if needed
+
+    pkg = Path(iri2026.__file__).parent
+    exe = pkg / ("iri2026_driver.exe" if os.name == "nt" else "iri2026_driver")
+
+    def storm_correction_and_ap(day, hour):
+        cmd = [str(exe), *f"1958 1 {day} {hour} 0 0 50 0 100 1000 50".split()]
+        out = subprocess.check_output(cmd, text=True, cwd=pkg / "data")
+        oarr = out.split()[-100:]
+        return float(oarr[44]), float(oarr[50])
+
+    # ap from the first two lines of apf107.dat
+    too_early = [(1, 0, 80), (1, 11, 27), (1, 12, 18), (1, 23, 27), (2, 0, 32), (2, 11, 27)]
+    for day, hour, ap in too_early:
+        assert storm_correction_and_ap(day, hour) == (-1, ap), (day, hour)
+    for day, hour, ap in [(2, 12, 22), (2, 23, 6), (3, 0, 7)]:
+        corr, ap_now = storm_correction_and_ap(day, hour)
+        assert corr > 0, (day, hour)
+        assert ap_now == ap, (day, hour)
+
+
 def test_f1_model_invalid():
     with pytest.raises(ValueError, match="scotto, ducharme, scotto_l, none"):
         iri2026.IRI("2014-11-21T16", F1_ALT, *F1_LATLON, f1_model="Scotto")
