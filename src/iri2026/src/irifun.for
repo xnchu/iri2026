@@ -9384,7 +9384,7 @@ c-----------------------------------------------------------------------
         LOGICAL 	mess
         COMMON 		/iounit/konsol,mess	/apfa/aap,af107,nf107
        
-        do i=1,8
+        do i=1,13
            iap(i)=-1
            enddo
 
@@ -9393,7 +9393,7 @@ c-----------------------------------------------------------------------
         ihour=int(hour/3.)+1
         if(ihour.gt.8) ihour=8
 
-        if(is*8+ihour.lt.13) goto 21   ! less then 13 indices available	
+        if(is.lt.1) goto 21   ! date before the first day of the table
 
         j1=13-ihour
         do i=1,ihour
@@ -9402,6 +9402,7 @@ c-----------------------------------------------------------------------
            iap(j1+i)=iapi
            enddo
 
+        if(is.lt.2) goto 21   ! less then 13 indices available
         if(ihour.gt.4) then
            do i=1,j1
               iapi=aap(is-1,8-j1+i)
@@ -9415,6 +9416,7 @@ c-----------------------------------------------------------------------
               if(iapi.lt.-2) goto 21
               iap(j2+i)=iapi
               enddo
+           if(is.lt.3) goto 21   ! less then 13 indices available
            do i=1,j2
               iapi=aap(is-2,8-j2+i)
               if(iapi.lt.-2) goto 21

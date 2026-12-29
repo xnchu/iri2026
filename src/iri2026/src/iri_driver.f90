@@ -28,7 +28,7 @@ integer :: i, nargs
 
 !> Printed by --version and checked by build.py. Increase the number here and in build.py
 !> when existing installations must rebuild the driver.
-character(*), parameter :: driver_version = 'iri2026_driver 1'
+character(*), parameter :: driver_version = 'iri2026_driver 2'
 
 !> jf switch description: comment block at the top of IRI_SUB in irisub.for
 !> and https://irimodel.org/IRI-Switches-options.pdf

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+* The foF2 storm correction no longer reads outside the table of ap indices from 1958-01-01 12 UT
+  to just before 1958-01-02 12 UT. It needs 13 three-hourly ap values and `apf107.dat` starts on
+  1958-01-01, but `APF` in `irifun.for` counted one day too many. The correction is now left out in
+  these 24 hours (`OARR(45)` is -1), as it already was before 12 UT on the first day. The storm
+  correction, NmF2, TEC and the density profile change there (NmF2 by about -6 % at 50 N, 0 E).
+  Times from 1958-01-02 12 UT on are unchanged. The change is in `patch/apf.patch`.
+* `APF` now returns every ap value that is in the table when the history is too short for the storm
+  correction, and -1 for the others. Before, it returned none of them on 1958-01-01 before 12 UT
+  and left the last five entries unset. The raw driver output for these 12 hours therefore changes:
+  the ap of the current 3 hours `OARR(51)` was 0 and is now the value from `apf107.dat`, and Kp
+  `OARR(83)` follows it. The Python interface does not return these two values.
+* A driver built by an earlier version is rebuilt on the next `iri2026.IRI()` call.
+
 ## 2026.1.0 - 2026-12-28
 
 ### Changed: NmF1 and hmF1 follow the upstream IRI-2026 output
