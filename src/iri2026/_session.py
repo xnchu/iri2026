@@ -67,7 +67,7 @@ class Session:
         """False if the process has ended, or has written something that is not a reply"""
         if self.proc.poll() is not None:
             return False
-        if hasattr(select, "poll"):  # not on Windows
+        if sys.platform != "win32" and hasattr(select, "poll"):
             poll = select.poll()
             poll.register(self.stdout, select.POLLIN)
             return not poll.poll(0)

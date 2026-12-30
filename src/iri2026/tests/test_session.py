@@ -563,7 +563,7 @@ def run_script(
         proc.wait(LIMIT)
         for pid in processes(mark):
             with suppress(ProcessLookupError):
-                os.kill(pid, signal.SIGKILL)
+                os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
     return subprocess.CompletedProcess(script, status, out.read_text(), err.read_text())
 
 
