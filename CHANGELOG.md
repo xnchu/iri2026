@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.2.0 - 2026-12-29
+## 2026.2.0 - 2026-12-30
 
 ### Faster, with the same values
 
