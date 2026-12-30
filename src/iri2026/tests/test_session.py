@@ -667,7 +667,7 @@ def test_fork(tmp_path):
 
 
 FORK_START_SCRIPT = """
-import os, subprocess, threading, time
+import os, subprocess, sys, threading, time
 import iri2026
 from iri2026 import _session
 
@@ -720,7 +720,7 @@ with _session.pool._starting:
         call(2014)
         os._exit(0 if result[-1] == result[0] else 1)
     assert os.waitpid(pid, 0)[1] == 0
-    assert subprocess.run([os.path.realpath("/bin/true")], preexec_fn=int).returncode == 0
+    assert subprocess.run([sys.executable, "-c", ""], preexec_fn=int).returncode == 0
 print("done")
 """
 
