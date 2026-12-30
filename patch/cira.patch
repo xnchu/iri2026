@@ -1,0 +1,11 @@
+--- a/src/iri2026/src/cira.for
++++ b/src/iri2026/src/cira.for
+@@ -1070,6 +1070,8 @@ c      IF(ISW.NE.64999) CALL TSELEC(SV)
+    10 CONTINUE
+       IF(SW(9).GT.0) SW9=1.
+       IF(SW(9).LT.0) SW9=-1.
++C iri2026: with SW(9)=0, SW9 kept the value of the previous call
++      IF(SW(9).EQ.0) SW9=1.
+       IYR = YRD/1000.
+       DAY = YRD - IYR*1000.
+       XLONG=LONG

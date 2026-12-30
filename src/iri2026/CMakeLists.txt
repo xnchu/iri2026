@@ -9,6 +9,17 @@ enable_testing()
 
 option(BUILD_TESTING "build tests")
 
+# gfortran compiles without optimisation by default. Any choice of the user (build type, or flags
+# in CMAKE_Fortran_FLAGS or FFLAGS) is left alone, and so are the defaults of other compilers.
+# CMake initialises CMAKE_Fortran_FLAGS from FFLAGS, and CMAKE_BUILD_TYPE from the environment
+# only since version 3.22.
+if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU"
+   AND NOT CMAKE_CONFIGURATION_TYPES
+   AND "${CMAKE_BUILD_TYPE}$ENV{CMAKE_BUILD_TYPE}" STREQUAL ""
+   AND "${CMAKE_Fortran_FLAGS}$ENV{FFLAGS}" STREQUAL "")
+  add_compile_options(-O2)
+endif()
+
 # --- main program
 
 add_subdirectory(src)

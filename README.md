@@ -15,7 +15,8 @@ also set in `pyproject.toml` and `src/iri2026/CMakeLists.txt`).
 
 Changes between versions are listed in [CHANGELOG.md](./CHANGELOG.md). Version 2026.1.0 changes the
 values of `NmF1` and `hmF1` when no F1 layer is in the profile. Version 2026.1.1 leaves out the
-foF2 storm correction before 1958-01-02 12 UT, where the ap history is too short.
+foF2 storm correction before 1958-01-02 12 UT, where the ap history is too short. Version 2026.2.0
+is faster and returns the same values as 2026.1.1 for the same compiler and flags.
 
 ## Install
 
@@ -45,7 +46,8 @@ This Python wrapper of IRI-2026 uses the build-on-run technique of iri2020.
 On the first `iri2026.IRI()` call the Fortran code is built into the executable
 `iri2026_driver` next to the package. Later calls reuse it. After an upgrade, a driver from an
 incompatible version is rebuilt automatically on the next call. Processes that start at the same
-time build the driver once.
+time build the driver once. On Windows, end other Python processes that have used iri2026 before the
+driver is rebuilt or deleted, because a running driver locks its file.
 
 If you have errors about building on the first run, ensure that your Fortran compiler is
 specified in environment variable `FC`--this is what most build systems use to indicate the
@@ -100,6 +102,81 @@ probability `F1Prob` (0-1, see [F1 layer](#f1-layer)) and, new in IRI-2026,
 bubble occurrence probability, 0-1). `EsProb` and `BubbleProb` are `NaN` when the model does not
 apply (bubbles: daytime local time or |latitude| > 45 deg). The attributes `f107` and
 `ap` hold the daily F10.7 and daily ap actually used; `f1_model` holds the F1 layer model.
+The altitude range `(min, max, step)` can have at most 1000 heights, the limit of IRI; a larger
+number raises `ValueError`. The limit applies to the number of heights that the driver computes in
+single precision, so `(80, 180, 0.1)` with 1001 heights also raises it. A latitude, longitude or
+altitude that is `NaN` or infinite raises `ValueError` too.
+
+`iri2026.timeprofile()` computes a time series at one location and `iri2026.geoprofile()` a
+latitude profile at one height, as in the scripts above.
+
+### Lists of points and grids
+
+`iri2026.points()` runs the model for a list of points, for example along a satellite track. `time`,
+`glat`, `glon` and `alt_km` are sequences of the same length or single values, which are used for all
+points:
+
+```python
+import numpy as np
+
+time = np.datetime64("2014-11-21T00:00", "s") + 60 * np.arange(90)
+glat = np.linspace(-80, 80, 90)
+iono = iri2026.points(time, glat, 120.0, alt_km=450)
+print(iono["ne"])  # dimension "point"
+```
+
+`iri2026.grid()` runs all combinations of times, latitudes and longitudes, for example for a map:
+
+```python
+iono = iri2026.grid(
+    ["2014-11-21T00", "2014-11-21T12"], np.arange(-90, 91, 10), np.arange(-180, 180, 10), alt_km=300
+)
+iono["ne"].sel(time="2014-11-21T12").plot()  # dimensions (time, glat, glon)
+```
+
+Both take either `alt_km`, one height, or `altkmrange=(min, max, step)`, which gives profiles with
+the additional dimension `alt_km`. The variables are those of `IRI()`, with the same values as
+`IRI()` returns for each point. `f107` and `ap` are variables here, not attributes. Times are
+`datetime` objects, ISO strings, `numpy.datetime64` or pandas Timestamps. As in `IRI()`, a time zone
+is not converted: the clock time is used as UT.
+
+### Speed
+
+* **`tec=False`** (all functions) leaves out the integration of the electron density for TEC, which
+  is most of the work for high altitudes and for profiles. `TEC` is then `NaN`; all other values are
+  the same.
+* **`workers=N`** (`timeprofile`, `geoprofile`, `points`, `grid`) divides the points among N driver
+  processes. The result is the same for any N. The default is 1.
+* **The driver process stays alive.** The first call starts `iri2026_driver --batch` (described at
+  the top of [iri_driver.f90](./src/iri2026/src/iri_driver.f90)), which reads the indices files once.
+  Later calls send their points to the same process, so a loop over `IRI()` does not start a process
+  for each call. The driver starts every point from the same state, so the results are the same as
+  with a new process. The process stays until the Python interpreter exits. Threads and `workers`
+  that run at the same time each have a process of their own, and so do the child processes of
+  `multiprocessing`. A new process is started after an error, and when the driver or the indices files
+  `apf107.dat` and `ig_rz.dat` change. Set the environment variable `IRI2026_PERSISTENT=0` to start a
+  new process for each call and end it afterwards. The idle driver is a child process of Python: a
+  program that calls `os.wait()` until no child process is left waits for it, which
+  `IRI2026_PERSISTENT=0` avoids. With Python 3.11 or later on Linux and macOS the driver has its own
+  process group, so a signal sent to the process group of Python does not reach it. It ends when
+  Python ends.
+
+Time with an ifx build on a shared login node, best of several runs:
+
+| Request | default | `tec=False` | `tec=False, workers=4` |
+|---|---:|---:|---:|
+| `IRI()`, one height at 400 km, in a loop, per call | 4.9 ms | 2.6 ms | |
+| the same with `IRI2026_PERSISTENT=0` | 23 ms | 19 ms | |
+| `IRI()`, one height at 2000 km (night) | 33 ms | 1.9 ms | |
+| `IRI()`, one height at 30000 km (night) | 0.40 s | 2.5 ms | |
+| `points()`, 2000 points along a track at 400 km, one day | 6.3 s | 2.0 s | 0.6 s |
+| `points()`, 2000 points at 400 km, random dates from 1990 to 2024 | 7.8 s | 2.3 s | 0.7 s |
+| `points()`, 500 profiles from 80 to 1000 km, 93 heights | 8.2 s | 1.2 s | 0.4 s |
+| `grid()`, 19 x 36 points at 300 km | 1.3 s | 0.8 s | 0.3 s |
+| `timeprofile()`, 30 days hourly, 6 heights from 100 to 200 km | 0.75 s | 0.45 s | 0.16 s |
+
+`IRI()` takes about 1 ms per call to build its Dataset, so `points()` is faster than a loop over
+`IRI()`.
 
 ### F1 layer
 
@@ -215,7 +292,8 @@ python scripts/update_indices.py
 which downloads from irimodel.org with a browser user agent (the site rejects the default
 `urllib`/`curl` agent) and falls back to the daily-updated ECHAIM mirror. A date beyond the
 range of `ig_rz.dat` raises `subprocess.CalledProcessError` from the driver's
-`ERROR STOP IG_RZ.DAT out of date index range`.
+`ERROR STOP IG_RZ.DAT out of date index range`. The point at which the driver stopped is logged as
+an error and, with Python 3.11 or later, added to the exception as a note.
 
 ## Local modifications of the Fortran sources
 
@@ -226,6 +304,21 @@ silent messages on missing data files or an out-of-range date with `error stop`,
 messages to stderr. `patch/apf.patch` corrects the check for sufficient ap history in `APF`, which
 read outside the index table on 1958-01-01 and 1958-01-02, and makes `APF` return the ap values
 that are in the table when the history is too short.
+
+Two patches make the result of a point independent of the points computed before it in the same
+process. `patch/iriflip.patch` makes `PRIMPR` recompute its solar flux factors whenever F10.7 or its
+81-day mean changes; the released code did so only when F10.7 changed by more than 0.5 %.
+`patch/cira.patch` sets `SW9` in `GLOBE7` when `SW(9)` is 0 (before 1958-01-03 09 UT), where the
+released code kept the value of the previous call.
+
+Two patches save time and return the same values as the released code. `patch/hmf2_speed.patch`
+adds three caches to the Shubin hmF2 code. `patch/file_cache.patch` keeps the coefficients of
+`ccir%%.asc`, `ursi%%.asc` and `ibp_emp_coeffs.dat` in memory after the first read; the released
+code read `ibp_emp_coeffs.dat` again at every call that computes the bubble probability, and the
+CCIR and URSI files whenever the month or the year changed. A process therefore does not notice a
+change of these files after it has read them. The output for a single point is the same with and
+without these four patches.
+
 Everything else is the pristine IRI-2026 release; `irirtam.for` (real-time IRI) is not
 included because nothing in the model calls it.
 

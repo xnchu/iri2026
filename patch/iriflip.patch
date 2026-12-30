@@ -1,0 +1,31 @@
+--- a/src/iri2026/src/iriflip.for
++++ b/src/iri2026/src/iriflip.for
+@@ -1597,6 +1597,9 @@ cpgr
+      > TPOT(3,10),NNI(3),LAMAX
+       COMMON/SOL/UVFAC(59),EUV
+       SAVE PROB,F107SV,TPROB    !.. Save values that are only calc once
++      REAL F107ASV              !< iri2026: F107A of the last update
++      SAVE F107ASV
++      DATA F107ASV/0.0/
+ 
+       DATA LMAX/0/, F107SV/0.0/, IPROBS/0/
+       !.. Fluxes for nighttime ion production in the 37 wavelength bins of
+@@ -1610,7 +1613,9 @@ cpgr
+ 
+       !.. UVFAC(58) is left over from FLIP routines for compatibility
+       UVFAC(58)=-1.0 
+-      IF(ABS((F107-F107SV)/F107).GT.0.005) THEN
++      !< iri2026: was IF(ABS((F107-F107SV)/F107).GT.0.005), which made
++      !< the result depend on the previous call and ignored F107A
++      IF(F107.NE.F107SV.OR.F107A.NE.F107ASV) THEN
+         !.. update UV flux factors
+         CALL FACEUV(UVFAC,F107,F107A)
+         CALL FACSR(UVFAC,F107,F107A)
+@@ -1618,6 +1623,7 @@ cpgr
+         !.. call params to get solar flux data and cross sections
+         CALL PARAMS(0,LMAX)
+         F107SV=F107
++        F107ASV=F107A             !< iri2026
+       ENDIF
+ 
+       !..  find probability for formation of each state  ........
