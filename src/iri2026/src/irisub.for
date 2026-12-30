@@ -1418,11 +1418,9 @@ C
 104         FORMAT('ccir',I2,'.asc')
 c-web-for webversion
 c104     FORMAT('/var/www/omniweb/cgi/vitmo/IRI/ccir',I2,'.asc')
-        OPEN(IUCCIR,FILE=FILNAM,STATUS='OLD',ERR=8448,
-     &          FORM='FORMATTED')
-        READ(IUCCIR,4689) F2,FM3
-4689    FORMAT(1X,4E15.8)
-        CLOSE(IUCCIR)
+c iri2026: each file is read once per process, see COFLOD
+        CALL COFLOD(IUCCIR,FILNAM,1,MONTH,F2,FM3,IERCOF)
+        IF(IERCOF.NE.0) GOTO 8448
 C
 C then URSI if chosen ....................................
 C
@@ -1431,10 +1429,8 @@ C
 1144          FORMAT('ursi',I2,'.asc')
 c-web-for webversion
 c1144    FORMAT('/var/www/omniweb/cgi/vitmo/IRI/ursi',I2,'.asc')
-          OPEN(IUCCIR,FILE=FILNAM,STATUS='OLD',ERR=8448,
-     &         FORM='FORMATTED')
-          READ(IUCCIR,4689) F2
-          CLOSE(IUCCIR)
+          CALL COFLOD(IUCCIR,FILNAM,2,MONTH,F2,FM3,IERCOF)
+          IF(IERCOF.NE.0) GOTO 8448
           endif
 
 C
@@ -1449,20 +1445,16 @@ c first CCIR ..............................................
 c
 
         WRITE(FILNAM,104) NMONTH+10
-        OPEN(IUCCIR,FILE=FILNAM,STATUS='OLD',ERR=8448,
-     &          FORM='FORMATTED')
-        READ(IUCCIR,4689) F2N,FM3N
-        CLOSE(IUCCIR)
+        CALL COFLOD(IUCCIR,FILNAM,1,NMONTH,F2N,FM3N,IERCOF)
+        IF(IERCOF.NE.0) GOTO 8448
 
 C
 C then URSI if chosen .....................................
 C
         if(URSIF2) then
           WRITE(FILNAM,1144) NMONTH+10
-          OPEN(IUCCIR,FILE=FILNAM,STATUS='OLD',ERR=8448,
-     &         FORM='FORMATTED')
-          READ(IUCCIR,4689) F2N
-          CLOSE(IUCCIR)
+          CALL COFLOD(IUCCIR,FILNAM,2,NMONTH,F2N,FM3N,IERCOF)
+          IF(IERCOF.NE.0) GOTO 8448
           endif
 
         GOTO 4291
@@ -2673,6 +2665,58 @@ c include only every second auroral boundary point (MLT=0,1,2..23)
 
        RETURN
        END
+c
+c
+        SUBROUTINE COFLOD(IU,FILNAM,KIND,MON,F2,FM3,IER)
+c-----------------------------------------------------------------------
+c iri2026: coefficients of a CCIR or URSI file. The file is read on the
+c first call for its kind and month; later calls copy from memory.
+c input:   IU      unit number
+c          FILNAM  file name
+c          KIND    1: ccir%%.asc (F2 and FM3), 2: ursi%%.asc (F2 only,
+c                  FM3 is not changed)
+c          MON     month of the file (1 to 12)
+c output:  F2,FM3  coefficients
+c          IER     0, or 1 if the file cannot be opened (F2 and FM3 are
+c                  not changed)
+c-----------------------------------------------------------------------
+        CHARACTER*(*) FILNAM
+        INTEGER IU,KIND,MON,IER
+        REAL F2(13,76,2),FM3(9,49,2)
+        REAL F2ALL(13,76,2,12,2),FM3ALL(9,49,2,12)
+        LOGICAL HAVE(12,2),INTAB
+        SAVE F2ALL,FM3ALL,HAVE
+        DATA HAVE/24*.FALSE./
+
+        IER=0
+        INTAB=(MON.GE.1.AND.MON.LE.12)
+        IF(INTAB) THEN
+          IF(HAVE(MON,KIND)) THEN
+            F2=F2ALL(:,:,:,MON,KIND)
+            IF(KIND.EQ.1) FM3=FM3ALL(:,:,:,MON)
+            RETURN
+            ENDIF
+          ENDIF
+
+        OPEN(IU,FILE=FILNAM,STATUS='OLD',ERR=8448,FORM='FORMATTED')
+        IF(KIND.EQ.1) THEN
+          READ(IU,4689) F2,FM3
+        ELSE
+          READ(IU,4689) F2
+          ENDIF
+4689    FORMAT(1X,4E15.8)
+        CLOSE(IU)
+
+        IF(INTAB) THEN
+          F2ALL(:,:,:,MON,KIND)=F2
+          IF(KIND.EQ.1) FM3ALL(:,:,:,MON)=FM3
+          HAVE(MON,KIND)=.TRUE.
+          ENDIF
+        RETURN
+
+8448    IER=1
+        RETURN
+        END
 c
 c
         subroutine iri_web(jmag,jf,alati,along,iyyyy,mmdd,iut,dhour,

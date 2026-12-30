@@ -1,0 +1,97 @@
+--- a/src/iri2026/src/irifun.for
++++ b/src/iri2026/src/irifun.for
+@@ -6128,7 +6128,23 @@ c     .. scalar arguments ..
+ c     .. local scalars ..
+       integer monthr, montha
+ 	real hmF2_0, hmF2_m, hmF2_p, hmF2med
++c iri2026: result and arguments of the last call; IRITEC calls this
++c iri2026: routine several times in a row with the same arguments
++      integer day_s, month_s
++      real UT_s, xmodip_s, long_s, F107_s, hmF2_s
++      logical have_s
++      save day_s, month_s, UT_s, xmodip_s, long_s, F107_s, hmF2_s
++      save have_s
++      data have_s/.false./
+ c     ..
++      if (have_s) then
++        if (day.eq.day_s .and. month.eq.month_s .and. UT.eq.UT_s
++     &      .and. xmodip.eq.xmodip_s .and. long.eq.long_s
++     &      .and. F107_81.eq.F107_s) then
++          hmF2 = hmF2_s
++          return
++        end if
++      end if
+ 	call SDMF2(UT,month,F107_81,xmodip,long,hmF2_0)
+ 
+       if (day.le.15) then
+@@ -6146,6 +6162,15 @@ c     ..
+          hmF2med  = (hmF2_0+(day-15)*(hmF2_p-hmF2_0)/30.)
+       end if
+       hmF2 = hmF2med
++c iri2026: keep for the next call
++      day_s = day
++      month_s = month
++      UT_s = UT
++      xmodip_s = xmodip
++      long_s = long
++      F107_s = F107_81
++      hmF2_s = hmF2
++      have_s = .true.
+       return
+       end
+ C
+@@ -6240,6 +6265,10 @@ c	..   local arrays ..
+       double precision coeff_month(0:148,0:47)
+       double precision Kf(0:148)
+       real ft1(12), ft2(12)
++c iri2026: keep the coefficients, read_data_SD copies the whole table
++      integer month_sv
++      save coeff_month, month_sv
++      data month_sv/0/
+ c
+ c    Arrays ft1 (12) and ft2 (12) are the median values of F10.7A,
+ c    which were used as the margins for
+@@ -6263,7 +6292,10 @@ c
+ 	umr=atan(1.0)*4./180
+       teta = 90.0-xmodip
+ c
+-      call read_data_SD(monthut,coeff_month)
++      if (monthut.ne.month_sv) then    !< iri2026: was always called
++        call read_data_SD(monthut,coeff_month)
++        month_sv = monthut
++      end if
+       Kf = coeff_month(0:148,iUT)
+ 	hmF2_1 = fun_hmF2_SD(teta,long,Kf)
+       Kf = coeff_month(0:148,iUT+24)
+@@ -6386,6 +6418,19 @@ c	.. local in common ..
+ c     .. subroutine references ..
+ c     Legendre
+ c
++c iri2026: result and arguments of the last call (umr is a constant)
++      double precision Gk_s(0:148), teta_s
++      real long_s
++      logical have_s
++      save Gk_s, teta_s, long_s, have_s
++      data have_s/.false./
++c
++      if (have_s) then
++        if (teta.eq.teta_s .and. long.eq.long_s) then
++          Gk = Gk_s
++          return
++        end if
++      end if
+       Pl_mn = 0.d0
+ 	mm = 8
+ 	nn = 12
+@@ -6406,6 +6451,11 @@ c
+            end do
+          end if
+       end do
++c iri2026: keep for the next call
++      Gk_s = Gk
++      teta_s = teta
++      long_s = long
++      have_s = .true.
+ c
+       return
+       end

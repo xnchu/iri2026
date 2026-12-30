@@ -9,5 +9,6 @@ IRI Working Group, https://irimodel.org.
 
 from .base import IRI
 from .vprofile import timeprofile, geoprofile
+from .points import points, grid
 
-__all__ = ["IRI", "timeprofile", "geoprofile"]
+__all__ = ["IRI", "timeprofile", "geoprofile", "points", "grid"]
