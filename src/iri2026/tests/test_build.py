@@ -17,6 +17,8 @@ import iri2026
 import iri2026.build
 from iri2026.build import DriverError, ensure_driver, is_current
 
+from test_session import wait_until
+
 EXE_NAME = "iri2026_driver.exe" if os.name == "nt" else "iri2026_driver"
 
 BUILD = "from iri2026.build import build; build()"
@@ -189,3 +191,26 @@ def test_driver_that_fails_is_kept(tmp_path, monkeypatch):
     with pytest.raises(DriverError, match="exit status 127: error while loading shared"):
         ensure_driver(exe)
     assert exe.read_text() == script
+
+
+@pytest.mark.skipif(os.name == "nt", reason="uses a shell script as driver and the change time")
+def test_driver_rewritten_in_place_is_probed(tmp_path):
+    """a driver with the same inode, size and modification time: only the change time differs"""
+    exe = tmp_path / EXE_NAME
+
+    def write(version):
+        with open(exe, "r+") as f:
+            f.write(f"#!/bin/sh\necho '{version}'\n")
+        os.utime(exe, (1, 1))
+        return exe.stat()
+
+    exe.touch(mode=0o755)
+    old = write(iri2026.build.DRIVER_VERSION)
+    assert is_current(exe)
+
+    other = iri2026.build.DRIVER_VERSION[:-1] + "x"
+    # the change time has the resolution of the file system or of the clock of the kernel
+    wait_until(lambda: write(other).st_ctime_ns != old.st_ctime_ns)
+    new = exe.stat()
+    assert (new.st_ino, new.st_size, new.st_mtime_ns) == (old.st_ino, old.st_size, old.st_mtime_ns)
+    assert not is_current(exe)

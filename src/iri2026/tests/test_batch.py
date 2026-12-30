@@ -291,8 +291,15 @@ def test_input_errors(monkeypatch):
 
     with pytest.raises(ValueError, match="1 to 1000 heights"):
         iri2026.IRI("2014-11-21", (0, 1000, 1), 0.0, 0.0)
-    with pytest.raises(ValueError, match="gives 0 heights"):
-        iri2026.IRI("2014-11-21", (200, 199, 1), 0.0, 0.0)
+    # the step has the wrong sign; it can be larger than the span
+    wrong = [(200, 199, 1), (200, 100, 10), (200, 101, 100), (200, 199.5, 1), (100, 200, -300)]
+    wrong += [(0, 1e-30, -1e30), (200, 200.00002, -1e38)]  # the quotient is -0 or denormal
+    for alt in wrong:
+        with pytest.raises(ValueError, match="gives no heights"):
+            iri2026.IRI("2014-11-21", alt, 0.0, 0.0)
+    for make in (iri2026.points, iri2026.grid):
+        with pytest.raises(ValueError, match="gives no heights"):
+            make("2014-11-21", 0.0, 0.0, altkmrange=(200, 101, 100))
     with pytest.raises(ValueError, match="empty"):
         iri2026.timeprofile(("2014-11-21", "2014-11-21"), timedelta(hours=1), ALT, 0.0, 0.0)
     with pytest.raises(ValueError, match="empty"):
@@ -344,10 +351,23 @@ def test_height_status(monkeypatch, status, output, error):
         _run(point, None, "scotto", heights=[300.0])
 
 
-@pytest.mark.parametrize("step", [0, 0.0, 1e-50, 1e-40])
-def test_height_step_too_small(step):
-    with pytest.raises(ValueError, match="altitude"):
-        iri2026.IRI("2014-11-21", (100, 200, step), 0.0, 0.0)
+@pytest.mark.parametrize(
+    "alt, heights",
+    [
+        ((300, 300.5, 1.0), [300]),  # a step larger than the span
+        ((200, 100, -50), [200, 150, 100]),
+    ],
+)
+def test_height_range_accepted(alt, heights):
+    iono = iri2026.IRI("2014-11-21", alt, 0.0, 0.0, tec=False)
+    assert iono.alt_km.values.tolist() == heights
+
+
+@pytest.mark.parametrize("stop", [100, 200])
+@pytest.mark.parametrize("step", [0, 0.0, 1e-50, 1e-40, -1e-40])
+def test_height_step_too_small(stop, step):
+    with pytest.raises(ValueError, match="altitude step must .* zero or too small"):
+        iri2026.IRI("2014-11-21", (100, stop, step), 0.0, 0.0)
 
 
 @pytest.mark.parametrize("batch", [False, True])
@@ -358,16 +378,31 @@ def test_height_step_too_small(step):
         ("0 1000 1", None),
         ("0 1e30 1", None),  # more than an integer can hold
         ("200 199 1", None),  # 0
+        ("200 199.5 1", None),  # wrong sign, step larger than the span
+        ("200 101 100", None),
+        ("100 200 -50", None),
+        ("0 1e-30 -1e30", None),  # the quotient is -0 or denormal
+        ("200 200.00002 -1e38", None),
         ("100 200 0", None),
         ("100 100 0", None),
+        ("100 100 1e-40", None),  # denormal: 0 in an ifx build
+        ("100 200 1e-40", None),
+        ("100 200 inf", None),
+        ("100 200 -inf", None),
+        ("100 200 nan", None),
+        ("nan 200 1", None),
+        ("100 nan 1", None),
+        ("100 inf 1", None),
         ("80 123 0.043", 1000),
         ("1 1000 1", 1000),
         ("200 100 -50", 3),
-        ("200 199.5 1", 1),
+        ("300 300.5 1", 1),
+        ("100 100 -1", 1),
+        ("0 1e-30 1e30", 1),  # the quotient is 0
     ],
 )
 def test_driver_checks_heights(batch, alt, nalt):
-    """without the checks in Python: nothing is printed for a point with too many heights"""
+    """without the checks in Python: nothing is printed for a point whose range is refused"""
     pkg = Path(iri2026.__file__).parent
     exe = pkg / ("iri2026_driver.exe" if os.name == "nt" else "iri2026_driver")
     _run([(datetime(2014, 11, 21), 0.0, 0.0)], (300, 300, 1), "scotto", False)  # builds it

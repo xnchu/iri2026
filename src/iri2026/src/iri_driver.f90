@@ -41,10 +41,11 @@ common /apfa/ aap, af107, nf107
 
 !> Printed by --version and checked by build.py. Increase the number here and in build.py
 !> when existing installations must rebuild the driver.
-character(*), parameter :: driver_version = 'iri2026_driver 5'
+character(*), parameter :: driver_version = 'iri2026_driver 6'
 
 !> IRI_SUB computes at most this number of heights per call (nummax in irisub.for). With an
-!> altitude range that gives none or more the driver stops with exit status 3, see base.py.
+!> altitude range that gives none or more, or with a step that is zero, denormal or not finite, the
+!> driver stops with exit status 3, see base.py.
 integer, parameter :: max_heights = 1000
 
 !> jf switch description: comment block at the top of IRI_SUB in irisub.for
@@ -456,15 +457,22 @@ real :: dhour
 real :: lat, lon, alt(3)
 real, save :: outf(20,max_heights)
 real :: oarr(100), oarr_tec(100)
-real :: tecbo, tecto, steps
+real :: tecbo, tecto, span, steps
 real, allocatable :: altkm(:)
 
 !> The number of heights is int(steps) + 1. Checked before the conversion to integer, which a large
-!> number would overflow. The step is checked by itself: 0/0 is NaN, and ifx by default assumes
-!> that there is none. base.py has the same check.
+!> number would overflow and which makes 0 of a number between -1 and 0, a step of the wrong sign.
+!> The step is checked by itself, before the division. A denormal step is 0 in an ifx build and not
+!> in a gfortran build. ifx by default assumes that there are no NaNs, so the result of a comparison
+!> with NaN is not certain: 0/0 is never computed, and a NaN step is accepted only if both checks
+!> fail to refuse it. The signs of span and step are compared, not only the quotient: that of a
+!> small span and a very large step of the other sign is -0. base.py has the same check.
+span = alt_km_range(2) - alt_km_range(1)
 steps = -1
-if (alt_km_range(3) /= 0) steps = (alt_km_range(2) - alt_km_range(1)) / alt_km_range(3)
-if (.not. (steps > -1 .and. steps < max_heights)) then
+if (abs(alt_km_range(3)) >= tiny(span) .and. abs(alt_km_range(3)) <= huge(span)) then
+  if (span == 0 .or. ((span > 0) .eqv. (alt_km_range(3) > 0))) steps = span / alt_km_range(3)
+endif
+if (.not. (steps >= 0 .and. steps < max_heights)) then
   write(stderr, '(a,3(1x,g0),a,i0,a)') 'altitude (km) min, max, step', alt_km_range, &
     ': IRI computes 1 to ', max_heights, ' heights per call'
   stop 3

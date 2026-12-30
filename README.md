@@ -104,8 +104,9 @@ apply (bubbles: daytime local time or |latitude| > 45 deg). The attributes `f107
 `ap` hold the daily F10.7 and daily ap actually used; `f1_model` holds the F1 layer model.
 The altitude range `(min, max, step)` can have at most 1000 heights, the limit of IRI; a larger
 number raises `ValueError`. The limit applies to the number of heights that the driver computes in
-single precision, so `(80, 180, 0.1)` with 1001 heights also raises it. A latitude, longitude or
-altitude that is `NaN` or infinite raises `ValueError` too.
+single precision, so `(80, 180, 0.1)` with 1001 heights also raises it. So does a step of zero or of
+the wrong sign, such as `(200, 101, 100)`; a descending range needs a negative step. A latitude,
+longitude or altitude that is `NaN` or infinite raises `ValueError` too.
 
 `iri2026.timeprofile()` computes a time series at one location and `iri2026.geoprofile()` a
 latitude profile at one height, as in the scripts above.
