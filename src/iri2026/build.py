@@ -17,7 +17,7 @@ from functools import lru_cache
 from pathlib import Path
 
 # Same text as driver_version in src/iri_driver.f90
-DRIVER_VERSION = "iri2026_driver 5"
+DRIVER_VERSION = "iri2026_driver 6"
 
 
 class DriverError(RuntimeError):
