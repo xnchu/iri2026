@@ -67,6 +67,9 @@ def IRI(
     electron density profile. The layer is in the profile where hmF1 > 0.
     With "none", NmF1 is -1, hmF1 is 0 and F1Prob is NaN.
 
+    TEC is the integral of the electron density from 0 km to the higher end of the altitude range,
+    in ascending or descending order.
+
     With tec=False the integration of the electron density for TEC, which can take most of the
     time, is left out and TEC is NaN. All other values are the same.
 

@@ -10,7 +10,7 @@ program iri_driver
 !!
 !! usage (the working directory must hold the model data files):
 !!   iri2026_driver year month day hour minute second glat glon alt_min alt_max alt_step [f1_model]
-!!     one point
+!!     one point. TEC, OARR(37), is integrated from 0 km to the larger of alt_min and alt_max
 !!   iri2026_driver --batch [f1_model]
 !!     many points: reads one point per line from stdin until end of file and writes for each
 !!     point the same output as the first form, then flushes stdout. A line holds the 11 numbers
@@ -41,7 +41,7 @@ common /apfa/ aap, af107, nf107
 
 !> Printed by --version and checked by build.py. Increase the number here and in build.py
 !> when existing installations must rebuild the driver.
-character(*), parameter :: driver_version = 'iri2026_driver 6'
+character(*), parameter :: driver_version = 'iri2026_driver 7'
 
 !> IRI_SUB computes at most this number of heights per call (nummax in irisub.for). With an
 !> altitude range that gives none or more, or with a step that is zero, denormal or not finite, the
@@ -457,7 +457,7 @@ real :: dhour
 real :: lat, lon, alt(3)
 real, save :: outf(20,max_heights)
 real :: oarr(100), oarr_tec(100)
-real :: tecbo, tecto, span, steps
+real :: tecbo, tecto, tec_top, span, steps
 real, allocatable :: altkm(:)
 
 !> The number of heights is int(steps) + 1. Checked before the conversion to integer, which a large
@@ -504,7 +504,10 @@ call IRI_SUB(JF, JMAG, lat, lon, IYYYY, MMDD, DHOUR+25., &
      alt(1), alt(2), alt(3), &
      OUTF,OARR)
 
-!> TEC from 0 km to the top of the requested altitude range, as in iri2020.
+!> TEC from 0 km to the top of the requested altitude range. The top is the higher end of the range,
+!> which is the first number if the range is descending. iri2020 and the drivers up to version 6
+!> integrated to the second number. The highest height of an ascending profile is below the top if
+!> the step does not divide the span.
 !> IRITEC(ALATI,ALONG,jmag,jf,iy,md,hour,hbeg,hend,hstep,oarr,tecbo,tecto) in iritec.for
 !> IRITEC runs IRI_SUB at every step and uses only the electron density. The switches of the
 !> quantities that do not change it are off: Te and Ti (2), ions (3), ion drift (21),
@@ -515,8 +518,9 @@ if (tec) then
   jf_tec = jf
   jf_tec([2, 3, 21, 28, 38, 45, 46]) = .false.
   oarr_tec = oarr
+  tec_top = max(alt_km_range(1), alt_km_range(2))
   call IRITEC(lat, lon, jmag, jf_tec, iyyyy, mmdd, dhour+25., &
-              0., alt(2), 0.1, &
+              0., tec_top, 0.1, &
               oarr_tec, tecbo, tecto)
 
   oarr(37) = tecbo + tecto

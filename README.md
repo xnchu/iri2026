@@ -108,6 +108,12 @@ single precision, so `(80, 180, 0.1)` with 1001 heights also raises it. So does 
 the wrong sign, such as `(200, 101, 100)`; a descending range needs a negative step. A latitude,
 longitude or altitude that is `NaN` or infinite raises `ValueError` too.
 
+`TEC` (m^-2) is the electron density integrated from 0 km to the higher end of the altitude range,
+for ascending and descending ranges. The lower end and the step have no effect on it:
+`(100, 220, 50)` gives the heights 100, 150 and 200 km and the TEC up to 220 km. For a single height
+it is the electron content below that height. The integration has steps of 0.1 km, so the upper
+limit is resolved to 0.1 km.
+
 `iri2026.timeprofile()` computes a time series at one location and `iri2026.geoprofile()` a
 latitude profile at one height, as in the scripts above.
 

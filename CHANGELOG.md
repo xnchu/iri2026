@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+* `TEC` of a descending altitude range, such as `(200, 100, -50)`, was too small. The driver
+  integrated the electron density from 0 km to the second number of the range, which is the lower end
+  of a descending range. It now integrates to the higher end, so both orders give the same TEC. For
+  2014-11-21 12 UT at 0 N, 0 E (ifx build, m^-2):
+
+  | Altitude range | Before | Now | Ascending range |
+  |---|---:|---:|---:|
+  | `(200, 100, -50)` | 9.35e14 | 2.20e16 | 2.20e16 |
+  | `(600, 80, -130)` | 8.96e12 | 4.45e17 | 4.45e17 |
+
+  Only TEC of descending ranges changes, and in the raw driver output also `OARR(38)`, the percentage
+  of TEC above hmF2. All other values, and all values for ascending ranges and single heights, are
+  the same as in 2026.2.0. All earlier versions have this error, and so has iri2020.
+* A driver built by an earlier version is rebuilt on the next `iri2026.IRI()` call.
+
 ## 2026.2.0 - 2026-12-30
 
 ### Faster, with the same values
