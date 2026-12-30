@@ -38,6 +38,10 @@ _HEIGHTS_STATUS = 3
 # largest number that is finite in the single precision of the driver
 _MAX_SINGLE = float(np.finfo(np.float32).max)
 
+# smallest positive number that is not denormal in single precision; an ifx build takes smaller
+# ones as 0
+_MIN_SINGLE = float(np.finfo(np.float32).tiny)
+
 __all__ = ["IRI", "F1_MODELS"]
 
 
@@ -223,12 +227,23 @@ def _check_finite(name: str, *values: float) -> None:
 def _check_heights(altkmrange: Sequence[float]) -> None:
     """The number of heights as computed by run_point in src/iri_driver.f90, in single precision"""
     start, stop, step = (np.float32(v) for v in altkmrange)
-    if step == 0:
-        raise ValueError(f"altitude step must not be 0 in single precision; got {altkmrange[2]}")
+    if not _MIN_SINGLE <= abs(step) <= _MAX_SINGLE:
+        raise ValueError(
+            "altitude step must be finite, and not zero or too small in single precision; "
+            f"got {altkmrange[2]}"
+        )
     with np.errstate(over="ignore", under="ignore"):
-        steps = float((stop - start) / step)
-    if not -1 < steps < _MAX_HEIGHTS:
-        nalt = int(steps) + 1 if np.isfinite(steps) else "too many"
+        span = stop - start
+        steps = float(span / step)
+    # The signs are compared, not only the quotient: that of a small span and a very large step of
+    # the other sign is -0.
+    wrong_sign = bool(span != 0 and (span > 0) != (step > 0))
+    if wrong_sign or not 0 <= steps < _MAX_HEIGHTS:
+        nalt: int | str = "too many"
+        if wrong_sign or steps < 0:
+            nalt = "no"
+        elif np.isfinite(steps):
+            nalt = int(steps) + 1
         raise ValueError(_heights_message(altkmrange, nalt))
 
 

@@ -69,8 +69,12 @@ process that computes one point they do not change the output.
 ### Other changes
 
 * An altitude range with more than 1000 heights raises `ValueError`. IRI computes at most 1000
-  heights per call, and the values above were not model results. An altitude range without heights
-  also raises `ValueError` with a clear message, and so does an empty time or latitude range.
+  heights per call, and the values above were not model results. An altitude range whose step has
+  the wrong sign, such as `(200, 100, 10)`, has no heights and also raises `ValueError` with a clear
+  message, also when the step is larger than the span, as in `(200, 101, 100)`. So does an empty
+  time or latitude range.
+* An altitude step that is zero, denormal in single precision or not finite is refused by Python
+  with `ValueError` and by the driver with exit status 3, also when both ends of the range are equal.
 * Altitude steps such as 0.1 km, for which the number of heights differs by one between single and
   double precision, no longer fail with a `ValueError` from `numpy.genfromtxt`. The number of heights
   is the one that the driver computes in single precision. The limit of 1000 heights applies to this
