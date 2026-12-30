@@ -138,7 +138,10 @@ Both take either `alt_km`, one height, or `altkmrange=(min, max, step)`, which g
 the additional dimension `alt_km`. The variables are those of `IRI()`, with the same values as
 `IRI()` returns for each point. `f107` and `ap` are variables here, not attributes. Times are
 `datetime` objects, ISO strings, `numpy.datetime64` or pandas Timestamps. As in `IRI()`, a time zone
-is not converted: the clock time is used as UT.
+is not converted: the clock time is used as UT. This also holds for a time coordinate with a time
+zone, such as `prof.time` of a `timeprofile()` result. xarray removes the time zone from a single
+element (`prof.time[0]`) and from `prof.time.values` and gives the time in UTC, so pass the
+coordinate or a part of it (`prof.time[:1]`).
 
 ### Speed
 

@@ -177,7 +177,13 @@ def _times(time) -> np.ndarray:
     if isinstance(time, (str, datetime, np.datetime64)):
         return np.array(_datetime(time), dtype=object)
     if not isinstance(time, (list, tuple)):
-        a = np.asarray(time)  # also pandas and xarray objects
+        if isinstance(time, (xarray.DataArray, xarray.Variable)):
+            # numpy.asarray of the xarray object converts times with a time zone to UTC, or to
+            # integers with older versions of xarray. That of its pandas index does not.
+            time = time.to_index() if time.ndim == 1 else time.data
+        if np.ma.is_masked(time):  # numpy.asarray would give the values behind the mask
+            raise ValueError("time must not have masked values")
+        a = np.asarray(time)  # also pandas objects
         if a.ndim == 0:
             return np.array(_datetime(a[()]), dtype=object)
         if a.ndim > 1:

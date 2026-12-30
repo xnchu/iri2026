@@ -17,7 +17,7 @@ from functools import lru_cache
 from pathlib import Path
 
 # Same text as driver_version in src/iri_driver.f90
-DRIVER_VERSION = "iri2026_driver 4"
+DRIVER_VERSION = "iri2026_driver 5"
 
 
 class DriverError(RuntimeError):
@@ -52,7 +52,7 @@ def is_current(exe: Path) -> bool:
         s = exe.stat()
     except FileNotFoundError:
         return False
-    return _probe(str(exe), s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns)
+    return _probe(str(exe), s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
 
 
 @lru_cache

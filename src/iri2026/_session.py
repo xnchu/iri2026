@@ -321,16 +321,24 @@ class SessionPool:
 
 
 def signature(exe: Path, data_path: Path) -> tuple:
-    """Changes when the driver is built again or when an indices file is updated."""
+    """
+    Changes when the driver is built again or when an indices file is updated, also by a file of
+    the same size and modification time: a new file has another inode, and a file written in place
+    another change time (on Windows st_ctime_ns is the creation time, which does not show this).
+    """
     s = exe.stat()
-    key: list = [str(exe), s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, str(data_path)]
+    key: list = [str(exe), *_identity(s), str(data_path)]
     for name in ("apf107.dat", "ig_rz.dat"):
         try:
             s = data_path.joinpath(name).stat()
-            key.append((s.st_size, s.st_mtime_ns))
+            key.append(_identity(s))
         except FileNotFoundError:  # reported by the driver
             key.append(None)
     return tuple(key)
+
+
+def _identity(s: os.stat_result) -> tuple[int, ...]:
+    return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
 
 def _chunks(lines: list[str]) -> Iterator[tuple[bytes, int]]:

@@ -396,15 +396,75 @@ def test_signature(tmp_path):
         seen.add(_session.signature(exe, tmp_path))
     assert len(seen) == 7
 
-    # a new driver file with the same size and time, as with a build that replaces the file
-    new = tmp_path / "new"
-    new.write_text("12")
-    os.utime(new, (1, 1))
-    os.replace(new, exe)
-    seen.add(_session.signature(exe, tmp_path))
+    # new files with the same size and time, as with a build or an update that replaces the file
+    for f in files:
+        new = tmp_path / "new"
+        new.write_text("12")
+        os.utime(new, (1, 1))
+        os.replace(new, f)
+        seen.add(_session.signature(exe, tmp_path))
+    assert len(seen) == 10
+
+    # written in place with the same size, and the time set back: only the change time differs
+    def rewrite(f):
+        with open(f, "r+") as h:
+            h.write("34")
+        os.utime(f, (1, 1))
+        return f.stat()
+
+    if os.name == "posix":
+        for f in files:
+            old = f.stat()
+            # the change time has the resolution of the file system or of the clock of the kernel
+            wait_until(lambda f=f, old=old: rewrite(f).st_ctime_ns != old.st_ctime_ns)
+            new = f.stat()
+            assert (new.st_ino, new.st_size, new.st_mtime_ns) == (
+                old.st_ino,
+                old.st_size,
+                old.st_mtime_ns,
+            )
+            seen.add(_session.signature(exe, tmp_path))
+        assert len(seen) == 13
+
     files[1].unlink()
     seen.add(_session.signature(exe, tmp_path))
-    assert len(seen) == 9
+    assert len(seen) == (14 if os.name == "posix" else 11)
+
+
+@pytest.mark.parametrize("name", ["apf107.dat", "ig_rz.dat"])
+def test_replaced_indices_file(pool, monkeypatch, tmp_path, name):
+    """an indices file replaced by one of the same size and time is read by the next call"""
+    data = tmp_path / "data"
+    shutil.copytree(Path(iri2026.__file__).parent / "data", data)
+    run = pool.run
+    monkeypatch.setattr(pool, "run", lambda exe, _, *args: run(exe, data, *args))
+    ref = one_call()
+    assert_same(one_call(), ref)
+    assert pool.started == 1
+
+    path = data / name
+    old = path.stat()
+    text = path.read_bytes()
+    if name == "apf107.dat":
+        # F10.7 of all days, FORMAT(3I3,9I3,I3,3F5.1)
+        lines = [line[:39] + b"123.4" + line[44:] for line in text.splitlines(keepends=True)]
+        new_text = b"".join(lines)
+    else:
+        new_text = text
+    assert len(new_text) == len(text)
+    new = data / "new"
+    new.write_bytes(new_text)
+    os.utime(new, ns=(old.st_atime_ns, old.st_mtime_ns))
+    os.replace(new, path)
+    assert (path.stat().st_size, path.stat().st_mtime_ns) == (old.st_size, old.st_mtime_ns)
+
+    iono = one_call()
+    assert pool.started == 2
+    if name == "apf107.dat":
+        assert ref.f107 != 123.4
+        assert iono.f107 == pytest.approx(123.4)
+    else:
+        assert_same(iono, ref)
 
 
 def test_threads(pool, monkeypatch):
