@@ -283,10 +283,10 @@ class SessionPool:
             return
         with self._lock:
             self._exiting = True
-            busy = self._all.difference(self._idle)
-        for session in busy:  # in a daemon thread, which can still be reading
-            session.proc.kill()
-            session.proc.wait()
+        # A driver that a daemon thread uses at this moment is left alone. It ends at its next
+        # read or write, when the interpreter and its pipes are gone. Ending it here would make
+        # the thread raise and write to stderr while the interpreter shuts down, which can end
+        # Python with a fatal error.
         self.close_idle()
 
     def close_idle(self) -> None:
