@@ -811,7 +811,8 @@ if sys.argv[1] == "_exit":
 
 @pytest.mark.parametrize("how", ["normal", "exception", "atexit", "daemon", "error", "_exit"])
 def test_no_process_after_exit(tmp_path, how):
-    ret = run_script(tmp_path, EXIT_SCRIPT, how, wait=10 if how == "_exit" else 0)
+    # after os._exit, and in a daemon thread, the driver ends at its next read or write
+    ret = run_script(tmp_path, EXIT_SCRIPT, how, wait=10 if how in ("_exit", "daemon") else 0)
     assert ret.returncode == (1 if how == "exception" else 0), ret.stderr
     if how in ("normal", "atexit"):
         assert ret.stderr == ""
