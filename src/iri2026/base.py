@@ -32,6 +32,9 @@ F1_MODELS = ("scotto", "ducharme", "scotto_l", "none")
 # IRI_SUB computes at most this number of heights per call
 _MAX_HEIGHTS = 1000
 
+# exit status of the driver for an altitude range with another number of heights
+_HEIGHTS_STATUS = 3
+
 # largest number that is finite in the single precision of the driver
 _MAX_SINGLE = float(np.finfo(np.float32).max)
 
@@ -99,7 +102,7 @@ def _run(
     if altkmrange is not None:
         assert len(altkmrange) == 3, "altitude (km) min, max, step"
         _check_finite("altkmrange", *altkmrange)
-        _check_heights(int((altkmrange[1] - altkmrange[0]) // altkmrange[2]) + 1, altkmrange)
+        _check_heights(altkmrange)
         ranges = [altkmrange] * len(points)
     else:
         assert heights is not None and len(heights) == len(points)
@@ -116,11 +119,15 @@ def _run(
         values = (time.year, time.month, time.day, time.hour, time.minute, time.second)
         lines.append(" ".join(str(v) for v in (*values, glat, glon, *alt)))
 
-    profiles, oarr = _run_driver(lines, f" {f1_model} {int(bool(tec))}\n", workers)
-    if altkmrange is not None:
-        # The driver counts the heights in single precision and can get one more than the check
-        # above
-        _check_heights(profiles.shape[1], altkmrange)
+    try:
+        profiles, oarr = _run_driver(lines, f" {f1_model} {int(bool(tec))}\n", workers)
+    except subprocess.CalledProcessError as e:
+        # The check above gives the same count, unless a compiler rounds in another way. The
+        # driver makes its check at the first point, before it prints anything: after output
+        # the status has another cause, for example an error in the runtime library.
+        if altkmrange is None or e.returncode != _HEIGHTS_STATUS or (e.output or "").strip():
+            raise
+        raise ValueError(_heights_message(altkmrange, "none or too many")) from e
     if not tec:
         oarr[:, 36] = np.nan  # OARR(37), -1 in the output
 
@@ -213,12 +220,23 @@ def _check_finite(name: str, *values: float) -> None:
             raise ValueError(f"{name} must be finite; got {v}")
 
 
-def _check_heights(nalt: int, altkmrange: Sequence[float]) -> None:
-    if not 1 <= nalt <= _MAX_HEIGHTS:
-        raise ValueError(
-            f"altitude (km) min, max, step {', '.join(map(str, altkmrange))} gives {nalt} heights; "
-            f"IRI computes 1 to {_MAX_HEIGHTS} heights per call"
-        )
+def _check_heights(altkmrange: Sequence[float]) -> None:
+    """The number of heights as computed by run_point in src/iri_driver.f90, in single precision"""
+    start, stop, step = (np.float32(v) for v in altkmrange)
+    if step == 0:
+        raise ValueError(f"altitude step must not be 0 in single precision; got {altkmrange[2]}")
+    with np.errstate(over="ignore", under="ignore"):
+        steps = float((stop - start) / step)
+    if not -1 < steps < _MAX_HEIGHTS:
+        nalt = int(steps) + 1 if np.isfinite(steps) else "too many"
+        raise ValueError(_heights_message(altkmrange, nalt))
+
+
+def _heights_message(altkmrange: Sequence[float], nalt: int | str) -> str:
+    return (
+        f"altitude (km) min, max, step {', '.join(map(str, altkmrange))} gives {nalt} heights; "
+        f"IRI computes 1 to {_MAX_HEIGHTS} heights per call"
+    )
 
 
 def _failed_point(

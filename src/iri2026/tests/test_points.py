@@ -1,6 +1,7 @@
 """points() and grid(): the values of IRI() for each point, and the structure of the Dataset"""
 
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pytest
@@ -172,6 +173,47 @@ def test_time_zone_and_fractions():
     xarray.testing.assert_identical(iri2026.points(ref.time, 0, 0, alt_km=300), ref)
     ns = np.datetime64("2014-11-21T16:05:06.000789123")
     xarray.testing.assert_identical(iri2026.points(ns, 0, 0, alt_km=300), ref)
+
+
+@pytest.mark.parametrize("hours", [1, 3])
+def test_time_coordinate_with_time_zone(hours):
+    """the time coordinate of a Dataset has the clock time of its time zone, 16 h stays 16 h"""
+    start = datetime(2014, 11, 21, 16, tzinfo=ZoneInfo("America/Denver"))
+    hour = timedelta(hours=1)
+    prof = iri2026.timeprofile((start, start + hours * hour), hour, (300, 300, 1), 0, 0)
+    clock = np.datetime64("2014-11-21T16", "ns") + np.arange(hours) * np.timedelta64(1, "h")
+
+    for time in (prof.time, prof.time.variable, prof.indexes["time"]):
+        iono = iri2026.points(time, 0, 0, alt_km=300)
+        assert np.array_equal(iono.time.values, clock)
+        assert np.array_equal(iono.NmF2.values, prof.NmF2.values)
+        maps = iri2026.grid(time, 0, 0, alt_km=300)
+        assert np.array_equal(maps.time.values, clock)
+        assert np.array_equal(maps.NmF2.values.ravel(), prof.NmF2.values)
+
+
+@pytest.mark.parametrize("make", [iri2026.points, iri2026.grid])
+def test_masked_times(no_driver, make):
+    """a masked time is an error, not the value behind the mask"""
+    days = ["2014-11-21", "2014-11-22"]
+    for values in (
+        np.array(days, "M8[s]"),
+        np.array([datetime.fromisoformat(d) for d in days], object),
+        np.array(days),
+    ):
+        masked = np.ma.array(values, mask=[False, True])
+        scalar = np.ma.array(values[0], mask=True)
+        for time in (masked, masked[1:], masked[1], list(masked), scalar):
+            with pytest.raises(ValueError, match="time must"):
+                make(time, 0, 0, alt_km=300)
+
+
+def test_masked_array_without_masked_times():
+    times = np.array(TIMES[:2], "M8[s]")
+    ref = iri2026.points(times, 0, 0, alt_km=300)
+    for mask in (False, [False, False]):
+        iono = iri2026.points(np.ma.array(times, mask=mask), 0, 0, alt_km=300)
+        xarray.testing.assert_identical(iono, ref)
 
 
 @pytest.fixture

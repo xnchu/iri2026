@@ -23,7 +23,8 @@ the data of these examples (ifx build, one core of a login node, best of three r
   with a new process for each call. The results are the same. The environment variable
   `IRI2026_PERSISTENT=0` gives a new process for each call. Threads and forked or spawned child
   processes have driver processes of their own. A new process is started when the driver,
-  `apf107.dat` or `ig_rz.dat` change, and after an error.
+  `apf107.dat` or `ig_rz.dat` change, and after an error. A file that is replaced or rewritten
+  with the same size and modification time counts as changed (rewritten in place: not on Windows).
 * `timeprofile()` and `geoprofile()` send all points to one driver process and build the Dataset
   directly. Before, they started one process per point and concatenated the Datasets one by one.
   The `FutureWarning` of `xarray.concat` no longer appears.
@@ -38,6 +39,8 @@ the data of these examples (ifx build, one core of a login node, best of three r
 * `iri2026.points()` runs the model for a list of points with individual times, latitudes,
   longitudes and heights, and `iri2026.grid()` for all combinations of times, latitudes and
   longitudes. Both compute a single height or profiles and return the values of `IRI()`.
+  Times with a time zone keep their clock time, as in `IRI()`, also in the time coordinate of a
+  Dataset such as the one `timeprofile()` returns. A masked time raises `ValueError`.
 * Keyword `tec` of `IRI()`, `timeprofile()`, `geoprofile()`, `points()` and `grid()`. With
   `tec=False` the TEC integration is left out and `TEC` is `NaN`; the other values are the same. One
   height at 30000 km then takes 2.5 ms instead of 0.40 s.
@@ -71,7 +74,10 @@ process that computes one point they do not change the output.
 * Altitude steps such as 0.1 km, for which the number of heights differs by one between single and
   double precision, no longer fail with a `ValueError` from `numpy.genfromtxt`. The number of heights
   is the one that the driver computes in single precision. The limit of 1000 heights applies to this
-  number, so for example `(80, 180, 0.1)`, 1001 heights in the driver, raises `ValueError`.
+  number, so for example `(80, 180, 0.1)`, 1001 heights in the driver, raises `ValueError`, and
+  `(80, 123, 0.043)`, 1000 heights in the driver, is computed. The driver makes the same check before
+  it computes anything and stops with exit status 3, also when it is used without Python. Python
+  raises `ValueError` for this status only if the driver has printed nothing.
 * A latitude, longitude or altitude that is `NaN` or infinite, also in the single precision of the
   driver, raises `ValueError`. With a `NaN` latitude the model did not stop.
 * Driver output that is incomplete or malformed raises `RuntimeError`.

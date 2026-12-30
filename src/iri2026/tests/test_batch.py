@@ -301,12 +301,101 @@ def test_input_errors(monkeypatch):
         iri2026.geoprofile((-10, 10, 1.0), 0.0, 300, "2014-11-21", f1_model="Scotto")
 
 
-def test_height_limit():
+def test_height_limit(monkeypatch):
     assert iri2026.IRI("2014-11-21", (1, 1000, 1), 0.0, 0.0).sizes["alt_km"] == 1000
-    # 1000 heights in double precision, 1001 in the single precision of the driver
+    # 1001 heights in double precision, 1000 in the single precision of the driver
+    assert (123.0 - 80.0) // 0.043 + 1 == 1001
+    iono = iri2026.IRI("2014-11-21", (80.0, 123.0, 0.043), 0.0, 0.0)
+    assert iono.sizes["alt_km"] == 1000
+    assert (iono.ne[-1] > 0).all()
+
+    # 1000 heights in double precision, 1001 in the driver
     assert (180.0 - 80.0) // 0.1 + 1 == 1000
     with pytest.raises(ValueError, match="gives 1001 heights"):
         iri2026.IRI("2014-11-21", (80.0, 180.0, 0.1), 0.0, 0.0)
+
+    # the driver itself refuses it, if its count is not the one of the check
+    monkeypatch.setattr(base, "_check_heights", lambda altkmrange: None)
+    with pytest.raises(ValueError, match="1 to 1000 heights"):
+        iri2026.IRI("2014-11-21", (80.0, 180.0, 0.1), 0.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    "status, output, error",
+    [
+        (3, "", ValueError),
+        (3, "\n", ValueError),
+        (3, "1.0 " * 12 + "\n", subprocess.CalledProcessError),  # a row: stopped after its check
+        (2, "", subprocess.CalledProcessError),
+    ],
+)
+def test_height_status(monkeypatch, status, output, error):
+    """the exit status of the height check counts only if the driver has printed nothing"""
+
+    def stopped(*args):
+        raise subprocess.CalledProcessError(status, ["iri2026_driver", "--batch"], output)
+
+    monkeypatch.setattr(base, "_run_driver", stopped)
+    point = [(datetime(2014, 11, 21), 0.0, 0.0)]
+    with pytest.raises(error):
+        _run(point, (100, 200, 10), "scotto")
+    # one height for each point: the driver cannot refuse the range
+    with pytest.raises(subprocess.CalledProcessError):
+        _run(point, None, "scotto", heights=[300.0])
+
+
+@pytest.mark.parametrize("step", [0, 0.0, 1e-50, 1e-40])
+def test_height_step_too_small(step):
+    with pytest.raises(ValueError, match="altitude"):
+        iri2026.IRI("2014-11-21", (100, 200, step), 0.0, 0.0)
+
+
+@pytest.mark.parametrize("batch", [False, True])
+@pytest.mark.parametrize(
+    "alt, nalt",
+    [
+        ("80 180 0.1", None),  # 1001
+        ("0 1000 1", None),
+        ("0 1e30 1", None),  # more than an integer can hold
+        ("200 199 1", None),  # 0
+        ("100 200 0", None),
+        ("100 100 0", None),
+        ("80 123 0.043", 1000),
+        ("1 1000 1", 1000),
+        ("200 100 -50", 3),
+        ("200 199.5 1", 1),
+    ],
+)
+def test_driver_checks_heights(batch, alt, nalt):
+    """without the checks in Python: nothing is printed for a point with too many heights"""
+    pkg = Path(iri2026.__file__).parent
+    exe = pkg / ("iri2026_driver.exe" if os.name == "nt" else "iri2026_driver")
+    _run([(datetime(2014, 11, 21), 0.0, 0.0)], (300, 300, 1), "scotto", False)  # builds it
+    point = "2014 11 21 0 0 0 0 0"
+    good = f"{point} 300 300 1 scotto 0\n"
+
+    def run(args, text=None):
+        return subprocess.run(
+            [str(exe), *args], input=text, capture_output=True, text=True, cwd=pkg / "data"
+        )
+
+    if batch:
+        ret = run(["--batch"], f"{good}{point} {alt} scotto 0\n{good}")
+    else:
+        ret = run([*point.split(), *alt.split()])
+    rows = [len(line.split()) for line in ret.stdout.splitlines() if line.strip()]
+
+    before = [12, 100] if batch else []
+    if nalt is None:
+        assert ret.returncode == base._HEIGHTS_STATUS
+        assert "IRI computes 1 to 1000 heights per call" in ret.stderr
+        assert rows == before
+        with pytest.raises(ValueError):
+            base._check_heights([float(v) for v in alt.split()])
+    else:
+        assert ret.returncode == 0, ret.stderr
+        assert rows == [*before, *[12] * nalt, 100, *before]
+        base._check_heights([float(v) for v in alt.split()])
 
 
 ROW = " ".join(["1.0"] * 12) + "\n"
