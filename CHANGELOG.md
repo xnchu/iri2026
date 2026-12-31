@@ -15,6 +15,8 @@
   Only TEC of descending ranges changes, and in the raw driver output also `OARR(38)`, the percentage
   of TEC above hmF2. All other values, and all values for ascending ranges and single heights, are
   the same as in 2026.2.0. All earlier versions have this error, and so has iri2020.
+  The new values are those of the unmodified IRI-2026 code, to the last printed digit when it is
+  built with the compiler of the driver: `scripts/check_tec_upstream.py` compares them.
 * A driver built by an earlier version is rebuilt on the next `iri2026.IRI()` call.
 
 ## 2026.2.0 - 2026-12-30
